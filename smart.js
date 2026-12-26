@@ -78,7 +78,7 @@ function understand(sides, codes) {
   if (!out.pin) { const lone = L.filter(b => short(b) && !out.number?.includes(digits(b)) && (!bank || digits(b).length === (bank === 'American Express' ? 4 : 3))); if (lone.length === 1 && (bank || [4, 5, 6, 8].includes(digits(lone[0]).length))) { out.pin = digits(lone[0]); out.proof.pin = proofOf(lone[0]); out.check.push('pin'); } }
 
   /* value: the biggest dollar amount that is not a range, limit or fee */
-  let big = 0; for (const l of L) { const bal = /\b(balance|amount|value|worth)\b/i.test(l.text); if (/\$?\d+\s*(?:-|–|to)\s*\$\s?\d+/i.test(l.text) || /\b(fee|up to|max|min|minimum|maximum|load|least)\b/i.test(l.text)) continue; const m = l.text.match(/\$\s?(\d{1,4}(?:,\d{3})?(?:\.\d{2})?)(?!\d)/); if (!m) continue; const v = cents(m[1]), z = l.h * (bal ? 3 : 1); if (v >= 100 && v <= 200000 && z > big && (bal || l.text.length < 14)) { big = z; out.balance = v; out.proof.balance = proofOf(l); } }
+  let big = 0; for (const l of L) { const bal = /\b(balance|amount|value|worth)\b/i.test(l.text); if (/\$?\d+\s*(?:-|–|to)\s*\$\s?\d+/i.test(l.text) || /\b(fee|up to|max|min|minimum|maximum|load|least)\b/i.test(l.text)) continue; const m = l.text.match(/\$\s?(\d{1,4}(?:,\d{3})?(?:\.\d{2})?)(?!\d)/); if (!m) continue; const v = cents(m[1]), z = l.h * (bal ? 3 : 1); if (v >= 100 && v <= 200000 && z > big && (bal || l.text.length < 14)) { big = z; out.balance = v; out.live = /balance/i.test(l.text) || !!L.find(b => b !== l && /^\W*(?:current |available |remaining )?balance\W*$/i.test(b.text) && near(b, x => x === l) === l); out.proof.balance = proofOf(l); } }
 
   /* website and phone for checking the balance */
   const urls = [...all.matchAll(/\b((?:[a-z0-9-]+\.)+(?:com|net|org|us|co))((?:\/[a-z0-9\-_.\/]*)?)/gi)].map(m => [m[1].toLowerCase().replace(/^www\./, ''), m[2]]), base = d => d.split('.').slice(-2).join('.');
@@ -107,9 +107,32 @@ function understand(sides, codes) {
   return out;
 }
 
+/* Finds the gift card balance on a store's balance page or a receipt, without mistaking the total, tax or change for it. */
+function findBalance(lines, c) {
+  const L = lines.map(l => ({ ...l, cx: l.x + l.w / 2, cy: l.y + l.h / 2, right: l.x + l.w })), MONEY = /(?:\$|USD)?\s?(\d{1,3}(?:,\d{3})+|\d{1,5})\s?[.,]\s?(\d{2})(?!\d)|\$\s?(\d{1,5})(?![\d.,])/g;
+  const good = /\b(bal|balance|remaining|remain|available|left)\b|balance|remaining/i, bad = /\b(sub\s*-?total|total|tax|change|tender(ed)?|amount\s*(due|paid|charged|used|tendered)|purchase|payment|paid|charged|redeemed|used|applied|cash|visa|debit|credit|previous|prior|prev|beginning|starting|start|original|opening|saved|savings|tip|fee|reward|points)\b|subtotal/i, best = /\b(remaining|new|current|available|ending|gift\s*card|card|gc)\b.{0,16}bal|bal\w*\s*(remaining|left|available)|remaining|available/i;
+  const out = [];
+  for (const l of L) for (const m of l.text.matchAll(MONEY)) {
+    const amount = m[3] ? +m[3] * 100 : +m[1].replace(/,/g, '') * 100 + +m[2]; if (amount > 200000) continue; let s = l.h / 80 + (m[0].includes('$') ? .6 : 0), named = false; const judge = (t, k) => { if (bad.test(t) && !best.test(t)) s -= 5 * k; else if (bad.test(t) && /previous|prior|prev|beginning|starting|original|opening/i.test(t)) s -= 5 * k; else if (good.test(t)) { s += (best.test(t) ? 7 : 5) * k; named = true; } };
+    const before = l.text.slice(0, m.index); if (/[a-z]{3}/i.test(before)) judge(before, 1);
+    else { /* the label is next to it, above it, or just below it */
+      const row = L.filter(a => a !== l && Math.abs(a.cy - l.cy) < Math.max(a.h, l.h) * .6 && a.right < l.x + l.h && /[a-z]{3}/i.test(a.text)).sort((a, b) => b.right - a.right)[0], over = L.filter(a => a !== l && a.cy < l.cy && l.y - (a.y + a.h) < l.h * 1.6 + a.h && a.x < l.right && a.right > l.x - l.h * 2 && /[a-z]{3}/i.test(a.text)).sort((a, b) => b.cy - a.cy)[0], below = L.filter(a => a !== l && a.cy > l.cy && a.y - (l.y + l.h) < l.h * .9 && a.x < l.right && a.right > l.x && good.test(a.text))[0];
+      if (row) judge(row.text, 1); else if (over && (good.test(over.text) || bad.test(over.text))) judge(over.text, .9); else if (below) judge(below.text, .7);
+    }
+    out.push({ amount, s, named, at: l, unsure: !named || l.same === false });
+  }
+  out.sort((a, b) => b.s - a.s); const top = out[0]; if (!top || top.s < 0 || (!top.named && out.length > 3)) return null;
+  const rival = out.find(o => o.amount !== top.amount && o.named && top.s - o.s < .5); if (rival) top.unsure = true;
+  /* if the page shows the last digits of a card, make sure it is this one */
+  const tail = L.map(l => l.text.match(/(?:[*xX•#]{2,}[\s\-*xX•#]*|ending\s*(?:in|with)?\s*)(\d{4})\b/)?.[1]).filter(Boolean), mine = (c.number || '').slice(-4); if (tail.length && mine.length === 4 && !tail.includes(mine)) top.other = tail[0];
+  return top;
+}
+
 /* ---------- reading the photos ---------- */
 const cropOf = (cv, p) => { /* a straightened close-up of the line that was read, so you can compare it with your own eyes */
-  const pad = p.h * .35, w = p.w + pad * 2, hh = p.h + pad, k = Math.min(2.5, 640 / w), c = h('canvas', { width: Math.round(w * k), height: Math.round(hh * k) }), g = c.getContext('2d'); g.scale(k, k); g.translate(w / 2, hh / 2); g.rotate(-p.t); g.translate(-p.cx, -p.cy); g.drawImage(cv, 0, 0); return c.toDataURL('image/jpeg', .85); };
+  const pad = p.h * .35, w = p.w + pad * 2, hh = p.h + pad, k = Math.min(2.5, 640 / w), c = h('canvas', { width: Math.round(w * k), height: Math.round(hh * k) }), g = c.getContext('2d'); g.scale(k, k); g.translate(w / 2, hh / 2); g.rotate(-p.t); g.translate(-p.cx, -p.cy); g.drawImage(cv, 0, 0); return { src: c.toDataURL('image/jpeg', .85), w: c.width, h: c.height }; };
+/* sized before it loads, so nothing on the screen shifts */
+const closeUp = (p, alt, center) => { const k = Math.min(1, 64 / p.h, 330 / p.w); return h('img', { src: p.src, alt, style: { width: Math.round(p.w * k) + 'px', height: Math.round(p.h * k) + 'px', ...(center ? { margin: '0 auto' } : {}) } }); };
 const turned = (cv, q) => { if (!q) return cv; const c = h('canvas', { width: q % 2 ? cv.height : cv.width, height: q % 2 ? cv.width : cv.height }), g = c.getContext('2d', { willReadFrequently: true }); g.translate(c.width / 2, c.height / 2); g.rotate(q * Math.PI / 2); g.drawImage(cv, -cv.width / 2, -cv.height / 2); return c; };
 const toBlob = cv => new Promise(r => cv.toBlob(r, 'image/jpeg', .88));
 async function readPhotos(shots, known, say) {
@@ -142,7 +165,7 @@ async function readPass(file) {
   const FM = { PKBarcodeFormatQR: 'QRCode', PKBarcodeFormatPDF417: 'PDF417', PKBarcodeFormatAztec: 'Aztec', PKBarcodeFormatCode128: 'Code128' }, bc = (j.barcodes || [j.barcode]).find(b => b && FM[b.format] && b.message), o = { proof: {}, check: [], crops: {}, pics: {}, wallet: true };
   if (bc) o.code = { format: FM[bc.format], text: String(bc.message) };
   const names = [j.logoText, j.organizationName, j.description].filter(Boolean).map(String); o.brand = BRANDS.find(b => names.some(n => norm(n) === norm(b.name))) || BRANDS.filter(b => norm(b.name).length > 4 && names.some(n => norm(n).includes(norm(b.name)))).sort((a, b) => b.name.length - a.name.length)[0]; if (!o.brand) o.name = names.sort((a, b) => a.length - b.length)[0]?.slice(0, 40) || '';
-  const bal = find(/balance|amount|value|remaining/i) || F.find(f => f.currencyCode); if (bal) { const c = cents(val(bal)); if (c != null && c < 1e7) o.balance = c; }
+  const bal = find(/balance|amount|value|remaining/i) || F.find(f => f.currencyCode); if (bal) { const c = cents(val(bal)); if (c != null && c < 1e7) { o.balance = c; o.live = true; } }
   const num = find(/card.?(number|num|no)|account|gift.?card/i), nv = val(num).replace(/[\s-]/g, ''), alt = String(bc?.altText || '').replace(/[\s-]/g, ''); o.number = [nv, alt, o.code?.text].find(x => /^[A-Za-z0-9]{8,30}$/.test(x || '') && /\d{6}/.test(x)) || ''; const pin = find(/\bpin\b|security|access/i); if (pin) o.pin = val(pin).replace(/\s/g, '').slice(0, 12);
   if (j.expirationDate && !isNaN(new Date(j.expirationDate))) o.expiry = /^\d{4}-\d\d-\d\d(?!.*Z$)/.test(j.expirationDate) ? j.expirationDate.slice(0, 10) : ymd(new Date(j.expirationDate));
   const rgb = String(j.backgroundColor || '').match(/(\d+)\D+(\d+)\D+(\d+)/); if (rgb) o.color = '#' + rgb.slice(1, 4).map(n => Math.min(255, +n).toString(16).padStart(2, '0')).join('');

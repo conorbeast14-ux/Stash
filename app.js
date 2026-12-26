@@ -2,7 +2,7 @@
 /* Stash: a private gift card wallet. No server, no accounts, no tracking.
    Everything is encrypted on this device before it is saved. */
 
-const VERSION = '1.4.0';
+const VERSION = '2.0.0';
 const DEMO_ONLY = document.documentElement.hasAttribute('data-demo');
 
 /* ---------- small helpers ---------- */
@@ -20,6 +20,7 @@ const money = c => usd.format(c / 100);
 const cents = s => { const n = parseFloat(String(s).replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) : null; };
 const shortDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(d).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const amtOf = c => c.unsure ? (c.balance ? money(c.balance) + '?' : '$ ?') : money(c.balance);
 const spaced = s => /^\d{12,}$/.test(s) ? s.replace(/(\d{4})(?=\d)/g, '$1 ') : s;
 
 const ICONS = {
@@ -29,7 +30,7 @@ const ICONS = {
   gear: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM8 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M12 8v8M16 8v8',
   copy: 'M9 9h10v11H9zM5 15V4h10', star: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', pin: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', edit: 'M4 20l1-4L16.500 4.500l3 3L8 19z',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', photo: 'M4 6h16v13H4zM4 16l5-5 4 4 3-3 4 4M15.500 9.500h.01', keyb: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8', clip: 'M8 5H6v15h12V5h-2M9 3h6v4H9zM9 12h6M9 16h4', torch: 'M8 3h8v4l-2 4v10h-4V11L8 7zM12 14v2', rotate: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500',
-  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', face: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9.500v1M15 9.500v1M12 9.500v3h-1M9 15.500c1.800 1.300 4.200 1.300 6 0', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', down: 'M12 4v11M7.500 11L12 15.500 16.500 11M5 20h14', up: 'M12 15V4M7.500 8.500L12 4l4.500 4.500M5 20h14',
+  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', key: 'M15 4.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM11.800 12.200L4 20M7 17l2.500 2.500', shield: 'M12 3l7.500 3v5.500c0 4.500-3.200 8-7.500 9.500-4.300-1.500-7.500-5-7.500-9.500V6zM8.800 12l2.300 2.300 4.200-4.600', face: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9.500v1M15 9.500v1M12 9.500v3h-1M9 15.500c1.800 1.300 4.200 1.300 6 0', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', down: 'M12 4v11M7.500 11L12 15.500 16.500 11M5 20h14', up: 'M12 15V4M7.500 8.500L12 4l4.500 4.500M5 20h14',
   warn: 'M12 4l9 16H3zM12 10v4M12 17h.01', link: 'M14 4h6v6M20 4l-9 9M17 14v6H4V7h6', clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 1.500', del: 'M9 6h11v12H9l-5-6zM12.500 9.500l5 5M17.500 9.500l-5 5', share: 'M12 14V3M8 6.500L12 3l4 3.500M7 10H5v11h14V10h-2', dots: 'M6 12h.01M12 12h.01M18 12h.01', bag: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0'
 };
 function ic(name) {
@@ -64,6 +65,11 @@ async function prfKey(secret) {
   const k = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('stash-face') }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
+/* The recovery key is 20 random characters (100 bits), so it needs no slow stretching. Look-alike letters are treated as the same. */
+const RC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const newRecovery = () => [...rnd(20)].map(b => RC[b & 31]).join('').replace(/(.{4})(?=.)/g, '$1-');
+const cleanRecovery = t => t.replace(/^.*key\s*:/is, '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+async function recoveryKey(code) { const k = await crypto.subtle.importKey('raw', te.encode(cleanRecovery(code)), 'HKDF', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('stash-recovery') }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
 const vaultKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 async function seal(key, bytes) { const iv = rnd(12); return { iv, ct: new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes)) }; }
 async function open_(key, box) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.iv }, key, box.ct)); }
@@ -130,6 +136,11 @@ function layer(el, kind, onclose) {
   $('.toast')?.remove(); layers.push(l); over.append(el); inertness();
   return l;
 }
+/* Put a new screen directly beneath the one on top, already settled, so it is simply there when the top one slides away. */
+function slipUnder(l, top) {
+  layers.splice(layers.indexOf(l), 1); layers.splice(layers.indexOf(top), 0, l); l.shade = h('div', { class: 'shade0' }); l.shade.style.opacity = .55; l.el.style.transform = BEHIND.modal.transform;
+  (top.shade || top.el).before(l.shade, l.el); cover(); inertness();
+}
 function under(l) { for (let j = layers.indexOf(l) - 1; j >= 0; j--) if (layers[j].kind !== 'sheet') return layers[j].el; return $('#app'); }
 const OFF = { push: 'translate3d(100%,0,0)', modal: 'translate3d(0,100%,0)' }, BEHIND = { push: { transform: 'translate3d(-24%,0,0)' }, modal: { transform: 'scale(.93)' } }, HOME = { transform: 'none' };
 /* Only the top screen and the one right behind it are drawn. Anything deeper is hidden so it can't show through a gap. */
@@ -169,7 +180,7 @@ function page(cls, build, onclose, kind = 'push', from) {
   const el = h('section', { class: 'page ' + cls, role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }), hero = kind === 'hero';
   const l = layer(hero ? h('div', { class: 'wrap3d' }, h('div', { class: 'veil' }), el) : el, kind, onclose); l.scroller = el;
   l.draw = () => { const y = el.scrollTop; el.replaceChildren(...[build(l, el)].flat(3).filter(Boolean)); el.scrollTop = y; };
-  l.draw(); el.focus({ preventScroll: true }); hero ? cardIn(l, from) : arrive(l);
+  l.draw(); el.focus({ preventScroll: true }); hero ? cardIn(l, from) : from && layers.includes(from) ? slipUnder(l, from) : arrive(l);
   if (kind === 'push') { let u; drag(el, { side: 'right', edge: 28, ready: () => { u = under(l); return true; }, move: dx => { const p = dx / innerWidth; hold(el); hold(u); el.style.transform = `translate3d(${dx}px,0,0)`; u.style.transform = `translate3d(${-24 * (1 - p)}%,0,0)`; hold(l.shade); l.shade.style.opacity = .55 * (1 - p); }, end: ({ dx, vx }) => { if (dx > innerWidth * .4 || vx > 500) l.close(); else { glide(el, { transform: 'none' }); glide(u, BEHIND.push); glide(l.shade, { opacity: .55 }); } } }); }
   return l;
 }
@@ -214,7 +225,7 @@ function face(c, { back, near } = {}) {
   const light = lum(c.color) > .42, ink = light ? '#111111' : '#ffffff';
   const e = h('div', { class: 'card' + (back ? ' rear' : ''), style: { '--c0': c.color, '--c1': mix(c.color, '#ffffff', light ? .3 : .2), '--c2': mix(c.color, '#000000', light ? .22 : .5), '--ci': ink } },
     h('div', { class: 'foil', style: { backgroundImage: foil(c.foil || c.name, ink) } }), h('div', { class: 'gloss' }));
-  const amount = V && V.settings.hide ? '••••' : money(c.balance), n = near && V && V.settings.sort === 'smart' && nearest(c), away = n && (n.m < 160 ? "You're here" : miles(n.m) + ' away');
+  const amount = V && V.settings.hide ? '••••' : amtOf(c), n = near && V && V.settings.sort === 'smart' && nearest(c), away = n && (n.m < 160 ? "You're here" : miles(n.m) + ' away');
   if (back) e.append(h('div', { class: 'mag' }), h('div', { class: 'strip2' }, h('small', null, 'Card number'), h('b', { class: 'num' }, c.number ? spaced(c.number) : c.code?.text || 'Not saved')), h('div', { class: 'r b' }, h('span', null, c.pin ? 'PIN ' : '', c.pin && h('b', { class: 'num' }, c.pin)), h('span', null, c.name)));
   else e.append(h('div', { class: 'r t' }, logoTile(c), h('b', null, c.name || 'Store name'), h('span', { class: 'num' }, c.fav && ic('star'), amount)),
     h('div', { class: 'r b' }, h('span', { class: 'num' }, tail(c)), h('span', null, away || (c.expiry ? 'Exp ' + shortDate(fromYmd(c.expiry)) : ''))));
@@ -369,34 +380,75 @@ function applyTx(c, type, amt, note = '') {
   const before = clone(c), bal = type === 'spend' ? c.balance - amt : type === 'add' ? c.balance + amt : amt;
   c.tx.unshift({ id: uid(), t: Date.now(), type, amt: type === 'set' ? amt - c.balance : amt, bal, note }); c.balance = bal;
   if (type === 'spend') c.lastUsed = Date.now();
-  if (type !== 'spend') c.checked = Date.now();
+  if (type !== 'spend') c.checked = Date.now(); delete c.unsure;
   c.used = bal <= 0;
   if (V.pending?.id === c.id) V.pending = null;
   changed(); redraw();
   const msg = type === 'spend' ? (bal ? `${money(bal)} left on ${c.name}` : `${c.name} is used up. Nice.`) : `${c.name} is now ${money(bal)}`;
   toast(msg, 'Undo', () => { const i = V.cards.findIndex(x => x.id === c.id); if (i >= 0) { V.cards[i] = before; changed(); redraw(); } });
 }
+/* Checking a balance: the store's own page has the live number, so Stash gets you there with the card number copied,
+   then the on-device AI reads the answer from a screenshot. The same reader works on a receipt after you pay. */
+function balanceSheet(c) {
+  const url = balanceLink(c, brandOf(c)), direct = !!c.checkUrl;
+  sheet((l, box) => [h('h2', null, `Check your ${c.name} balance`), h('p', { class: 'dim' }, c.unsure ? "Let's find out what's left. Only the store knows the live number." : `Stash has ${money(c.balance)}. Only the store knows the live number.`),
+    h('ol', { class: 'steps' }, h('li', null, url ? 'Open the store page and ' : 'Find the balance page or phone number on your card, then ', h('b', null, 'paste your number'), '. The button below copies it for you.'), h('li', null, 'When the balance shows, take a ', h('b', null, 'screenshot'), '.'), h('li', null, 'Come back and choose it. AI fills in the number.')),
+    c.pin && h('div', { class: 'list' }, li('PIN, if they ask', { val: c.pin, on: () => copy(c.pin, 'PIN') })),
+    url && !direct && h('p', { class: 'dim sm', style: { margin: '14px 2px 0' } }, `This opens search results from ${hostOf(c.site) || brandOf(c)?.site} only. Skip any ads: fake balance pages steal cards.`),
+    h('div', { class: 'btns' }, url ? h('a', { class: 'btn pri', href: url, target: '_blank', rel: 'noopener noreferrer', onclick: () => { if (c.number) copy(c.number, 'Card number'); } }, ic('link'), c.number ? 'Copy number and open' : 'Open the store page') : c.number && btn('Copy card number', () => copy(c.number, 'Card number'), 'pri', 'copy'),
+      btn('Read it from a screenshot', () => readBalanceFrom(c, l, box, 'set'), '', 'photo'),
+      h('div', { class: 'row2' }, c.phone ? h('a', { class: 'btn', href: 'tel:+' + c.phone.replace(/\D/g, '') }, 'Call them') : null, btn('Type it in', () => { l.close(); amountSheet(c, 'set'); }), !c.phone && btn('Cancel', () => l.close(), 'txt')))]);
+}
+/* A row of choices with a glass thumb that slides to the one you pick. */
+function segment(label, opts, cur, pick) {
+  const thumb = h('i', { class: 'thumbs', 'aria-hidden': 'true', style: { width: `calc((100% - 6px) / ${opts.length})` } }), T = i => `translate3d(${i * 100}%,0,0)`; let at = opts.findIndex(o => o[0] === cur);
+  const el = h('div', { class: 'seg', role: 'group', 'aria-label': label }, thumb, opts.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { el.set(k); pick(k); } }, t)));
+  el.set = k => { const i = opts.findIndex(o => o[0] === k), was = at; at = i; [...el.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', String(i === j))); if (i < 0) { thumb.style.opacity = 0; return; } if (was < 0 || !el.isConnected) { thumb.style.transform = T(i); if (el.isConnected) glide(thumb, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }); else thumb.style.opacity = 1; } else if (was !== i) glide(thumb, { transform: T(i) }, { sp: { ms: 340, css: 'cubic-bezier(.3,.9,.25,1)' } }); };
+  el.set(cur); return el;
+}
+/* Change what a sheet shows and let it glide to its new height. */
+function swapSheet(box, nodes) {
+  const grab = $('.grab', box), old = box.offsetHeight, y = box.scrollTop, was = h('div', { class: 'wasbox', 'aria-hidden': 'true', inert: true }, [...box.children].filter(e => e !== grab && !e.classList.contains('wasbox'))); was.style.marginTop = -y + 'px';
+  box.replaceChildren(grab, was, ...nodes.flat(2).filter(Boolean)); box.scrollTop = 0; glide(was, { opacity: 0 }, { from: { opacity: 1 }, sp: SPRING.quick }).then(() => was.remove()); /* the old step dissolves into the new one */
+  glide(box, { transform: 'none' }, { from: { transform: `translate3d(0,${box.offsetHeight - old}px,0)` }, sp: SPRING.sheet }); [...box.children].forEach(e => e === grab || e === was || glide(e, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }));
+}
+function readBalanceFrom(c, l, box, mode, step) {
+  pickFile('image/*', async f => {
+    const say = h('p', { class: 'say', role: 'status' }, 'Reading the balance'), meter = h('div', { class: 'meter hide' }, h('i')), wait = h('div', { class: 'busy' }, h('div', { class: 'pic' }), say, meter);
+    swapSheet(box, [wait]);
+    AI.onprogress = p => { meter.classList.toggle('hide', p >= 1); meter.firstChild.style.transform = `scaleX(${p})`; say.textContent = p < 1 ? 'Getting the reader ready, just this once' : 'Reading the balance'; };
+    let o = null, fail = false; try { const cv = await toCanvas(f, 1800); const im = h('canvas', { width: Math.round(420 * Math.min(1, cv.width / cv.height)), height: Math.round(420 * Math.min(1, cv.height / cv.width)) }); im.getContext('2d').drawImage(cv, 0, 0, im.width, im.height); wait.firstChild.append(im, h('i', { class: 'sweep' })); glide(wait.firstChild, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }); const a = await AI.read(cv); o = findBalance(a.lines, c); if (o) o.crop = cropOf(turned(cv, a.quarter), o.at); } catch (e) { console.warn(e); fail = true; } AI.onprogress = null;
+    if (!layers.includes(l) || !V) return; const show = (...k) => swapSheet(box, k);
+    const typed = btn('Type it instead', () => { l.close(); amountSheet(c, mode, step); }, 'txt'), again = btn('Try another picture', () => readBalanceFrom(c, l, box, mode, step), o ? 'txt' : 'pri', 'photo');
+    if (!o) return show(h('h2', null, fail ? "The reader couldn't open that" : "I couldn't find a balance"), h('p', { class: 'dim' }, fail ? 'It needs a connection the first time. You can still type the balance.' : 'Make sure the word "balance" and the dollar amount are both in the picture.'), h('div', { class: 'btns' }, again, typed));
+    const same = !c.unsure && o.amount === c.balance, up = o.amount > c.balance, spent = mode === 'spend' && !up && !same && !c.unsure;
+    show(h('h2', null, same ? 'Your balance is right' : 'Is this right?'), h('div', { class: 'amt num' }, money(o.amount)), h('p', { class: 'after' }, same ? 'It matches what Stash has.' : spent ? `So you spent ${money(c.balance - o.amount)}` : c.unsure ? "That's what the store shows" : `Stash had ${money(c.balance)}`), h('div', { class: 'proof mid' }, closeUp(o.crop, 'Close-up from your picture', true)),
+      o.other && h('p', { class: 'warn sm mid', style: { marginTop: '12px' } }, `The picture shows a card ending in ${o.other}. This one ends in ${c.number.slice(-4)}.`), !o.other && o.unsure && h('p', { class: 'warn sm mid', style: { marginTop: '12px' } }, "It wasn't clearly labeled as the balance, so double-check it."),
+      h('div', { class: 'btns' }, btn(same ? 'Got it' : `Update to ${money(o.amount)}`, () => { l.close(); if (same) { c.checked = Date.now(); if (V.pending?.id === c.id) V.pending = null; save(); redraw(); toast('Balance confirmed'); } else if (spent) { const paid = c.balance - o.amount; applyTx(c, 'spend', paid); if (step?.next) setTimeout(() => step.next(paid), 460); } else applyTx(c, 'set', o.amount); }, 'pri'), !same && again, !same && typed));
+  });
+}
 const keypadKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
-function amountSheet(c, type) {
-  let s = '';
-  const T = { spend: ['How much did you spend?', 'Save'], add: ['How much are you adding?', 'Add'], set: ['What does the card have now?', 'Update balance'] }[type];
-  sheet(l => {
+function amountSheet(c, type, step) {
+  if (c.unsure && type === 'spend') type = 'set'; /* can't subtract from an unknown balance, so ask what is left */
+  let s = type === 'spend' && step?.charge ? (Math.min(step.charge, c.balance) / 100).toFixed(2) : '', untouched = !!s;
+  const T = { spend: ['How much did you spend?', 'Save'], add: ['How much are you adding?', 'Add'], set: [c.unsure ? "What's left on the card?" : 'What does the card have now?', 'Update balance'] }[type];
+  sheet((l, box) => {
     const amt = h('div', { class: 'amt num', 'aria-live': 'polite' }), after = h('p', { class: 'after' }), go = btn(T[1], () => {
       const v = cents(s) || 0;
-      if (type === 'set' && v === c.balance) { c.checked = Date.now(); save(); l.close(); redraw(); return toast('Balance confirmed'); }
-      l.close(); applyTx(c, type, type === 'spend' ? Math.min(v, c.balance) : v);
+      if (type === 'set' && v === c.balance && !c.unsure) { c.checked = Date.now(); save(); l.close(); redraw(); return toast('Balance confirmed'); }
+      const paid = Math.min(v, c.balance); l.close(); applyTx(c, type, type === 'spend' ? paid : v); if (step?.next) setTimeout(() => step.next(paid), 460);
     }, 'pri');
     const draw = () => {
       const v = cents(s) || 0; amt.textContent = '$' + (s || '0'); go.disabled = !s || (type !== 'set' && !v);
-      after.textContent = type === 'spend' ? (v > c.balance ? `Card covers ${money(c.balance)}. Pay ${money(v - c.balance)} another way.` : `${money(c.balance - v)} left after`) : type === 'add' ? `New balance ${money(c.balance + v)}` : `Was ${money(c.balance)}`;
+      after.textContent = type === 'spend' ? (v > c.balance ? `Card covers ${money(c.balance)}. Pay ${money(v - c.balance)} another way.` : `${money(c.balance - v)} left after`) : type === 'add' ? `New balance ${money(c.balance + v)}` : c.unsure ? 'Check the store page or your last receipt' : `Was ${money(c.balance)}`;
       after.className = 'after' + (type === 'spend' && v > c.balance ? ' warn' : '');
     };
-    const press = k => { if (k === 'del') s = s.slice(0, -1); else if (k === '.') { if (!s.includes('.')) s = (s || '0') + '.'; } else if (!/\.\d\d$/.test(s) && s.replace('.', '').length < 7) s = s === '0' ? k : s + k; draw(); };
+    const press = k => { if (untouched && k !== 'del') s = ''; untouched = false; if (k === 'del') s = s.slice(0, -1); else if (k === '.') { if (!s.includes('.')) s = (s || '0') + '.'; } else if (!/\.\d\d$/.test(s) && s.replace('.', '').length < 7) s = s === '0' ? k : s + k; draw(); };
     l.el.addEventListener('keydown', e => { if (/^[0-9.]$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); else if (e.key === 'Enter' && !go.disabled && e.target.tagName !== 'BUTTON') go.click(); });
     draw();
-    return [h('h2', null, T[0]), h('p', { class: 'dim' }, `${c.name}, ${money(c.balance)} balance`), amt, after,
+    return [h('h2', null, T[0]), h('p', { class: 'dim' }, c.unsure ? c.name : `${c.name}, ${money(c.balance)} balance`), amt, after,
       h('div', { class: 'keys' }, keypadKeys.map(k => h('button', { 'aria-label': k === 'del' ? 'Delete' : k === '.' ? 'Decimal point' : k, onclick: () => press(k) }, k === 'del' ? ic('del') : k))),
-      h('div', { class: 'btns' }, go, type === 'spend' && btn(`Used all of it, ${money(c.balance)}`, () => { l.close(); applyTx(c, 'spend', c.balance); }, 'txt'))];
+      h('div', { class: 'btns' }, go, type !== 'add' && h('div', { class: 'row2' }, btn(type === 'spend' ? 'Read receipt' : 'Screenshot', () => readBalanceFrom(c, l, box, type, step), '', 'photo'), type === 'spend' ? btn('Used it all', () => { const paid = c.balance; l.close(); applyTx(c, 'spend', paid); if (step?.next) setTimeout(() => step.next(paid), 460); }) : btn('Cancel', () => l.close())))];
   });
 }
 
@@ -420,6 +472,48 @@ function find(q, chip) {
   }
   const order = sorter();
   return { hit: hit.sort((a, b) => a[0] - b[0] || order(a[1], b[1])).map(x => x[1]), any: any.sort(order) };
+}
+/* "$60 dinner" or "60 at old navy": an amount plus what it's for. */
+const FILLER = /\b(i'?m|i|am|spending|spend|spent|on|for|at|to|a|an|the|some|about|around|worth|of|buy|buying|need|dollars?|bucks)\b/gi;
+function askAmount(q) {
+  const s = q.trim(), low = s.toLowerCase(); if (!s || live().some(c => /\d/.test(c.name) && c.name.toLowerCase().includes(low))) return null;
+  const m = s.match(/(?:^|\s)(\$?)\s?(\d{1,4}(?:\.\d{1,2})?)(?=\s|$)/); if (!m || +m[2] < 1) return null;
+  return { amount: Math.round(+m[2] * 100), rest: (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).replace(FILLER, ' ').replace(/\s+/g, ' ').trim() };
+}
+/* Which cards to use, in order: ones about to expire, then the smallest, so little leftovers get finished off. Four at most, since registers lose patience. */
+function splitPay(amount, cards, extra) {
+  const soon = c => c.expiry && daysTo(c.expiry) <= 60 ? daysTo(c.expiry) : 999, order = l => l.filter(c => c.balance > 0 && !(c.expiry && daysTo(c.expiry) < 0)).sort((a, b) => soon(a) - soon(b) || a.balance - b.balance), steps = []; let rem = amount;
+  for (const group of [order(cards), order(extra)]) { const pool = [...group]; while (rem > 0 && pool.length && steps.length < 4) { let i = 0; if (steps.length === 3) { const fits = pool.filter(c => c.balance >= rem).sort((a, b) => a.balance - b.balance)[0] || [...pool].sort((a, b) => b.balance - a.balance)[0]; i = pool.indexOf(fits); } const c = pool.splice(i, 1)[0], pay = Math.min(rem, c.balance); steps.push({ c, pay, left: c.balance - pay }); rem -= pay; } }
+  return { steps, rem };
+}
+function plansFor({ amount, rest }, chip) {
+  const { hit, any } = rest || chip ? find(rest, chip) : { hit: live().filter(c => !c.cats.includes('anywhere')), any: live().filter(c => c.cats.includes('anywhere')) }, sure = c => !c.unsure, wide = [...new Set([...hit, ...any])].filter(c => c.cats.includes('anywhere') && sure(c)), names = new Map();
+  for (const c of hit) if (!c.cats.includes('anywhere')) { const all = cardStores(c), said = rest && all.find(n => norm(n).includes(norm(rest))); const n = said || c.name; names.set(norm(n), n); }
+  const out = [...names.values()].map(store => { const cs = live().filter(c => sure(c) && !c.cats.includes('anywhere') && cardStores(c).some(n => norm(n) === norm(store))); return { store, m: Math.min(1e9, ...cs.map(c => nearest(c)?.m ?? 1e9)), ...splitPay(amount, cs, wide), amount }; }).filter(p => p.steps.length);
+  if (!out.length && wide.length) out.push({ store: '', m: 1e9, ...splitPay(amount, [], wide), amount });
+  const soon = p => p.steps.some(s => s.c.expiry && daysTo(s.c.expiry) <= 60) ? 0 : 1;
+  return out.sort((a, b) => (a.rem > 0) - (b.rem > 0) || a.rem - b.rem || (a.m < 200 ? 0 : 1) - (b.m < 200 ? 0 : 1) || soon(a) - soon(b) || a.steps.length - b.steps.length);
+}
+let planAt = '';
+function planCard(plans) {
+  const p = plans.find(x => x.store === planAt) || plans[0], bank = p.steps.find(s => s.c.cats.includes('anywhere') && s.left > 0);
+  return h('div', { class: 'plan' }, h('div', { class: 'planhead' }, h('b', { class: 'num' }, money(p.amount)), h('span', null, p.store ? `at ${p.store}` : 'almost anywhere')), h('p', { class: p.rem ? 'warn sm' : 'good sm', role: 'status' }, p.rem ? `Your cards cover ${money(p.amount - p.rem)}. Pay ${money(p.rem)} another way.` : p.steps.length === 1 ? 'One card covers it.' : `Covered with ${p.steps.length} cards.`),
+    h('ol', { class: 'plansteps' }, p.steps.map((s, i) => h('li', null, logoTile(s.c, true), h('span', null, s.c.name, h('small', null, s.left ? `Leaves ${money(s.left)}` : 'Finishes this card')), h('b', { class: 'num' }, money(s.pay))))),
+    bank && h('p', { class: 'dim sm' }, `Tell the cashier exactly ${money(bank.pay)} for the ${bank.c.name}. Prepaid cards get declined if you go over.`),
+    btn(p.steps.length > 1 ? 'Pay card by card' : 'Use this card', () => runPlan(p), 'pri', 'bag'),
+    plans.length > 1 && h('div', { class: 'planalt' }, plans.filter(x => x !== p).slice(0, 4).map(x => h('button', { onclick: () => { planAt = x.store; drawResults(); } }, h('span', null, x.store), h('small', { class: x.rem ? 'dim' : 'good' }, x.rem ? `${money(x.rem)} short` : 'Covered')))));
+}
+/* Walks you through the register one card at a time. */
+function runPlan(p) {
+  let i = 0, owed = p.amount; const n = p.steps.length;
+  const next = paid => {
+    if (!V) return; owed -= paid || 0; const s = p.steps[i];
+    if (owed <= 0 || !s) { if (owed > 0 && !layers.length) sheet(l => [h('h2', null, `${money(owed)} left to pay`), h('p', { class: 'dim' }, 'Your gift cards did their part. Pay the rest with another card or cash.'), h('div', { class: 'btns' }, btn('Got it', () => l.close(), 'pri'))]); return; }
+    const c = cardBy(s.c.id), first_ = !i++; if (!c || c.used) return next();
+    checkout(c, { charge: Math.min(owed, c.balance), label: n > 1 ? `Card ${i} of ${n}` : '', more: i < n, next, stop: () => !first_ && toast(`${money(owed)} still to pay`) });
+    if (first_) setTimeout(() => { if (V) { query = ''; cat = ''; planAt = ''; redraw(); } }, 620); /* tidy the wallet while it is covered */
+  };
+  next();
 }
 function sorter() {
   const by = V.settings.sort, d = c => c.expiry ? daysTo(c.expiry) : 1e6, n = c => nearest(c)?.m ?? 1e9;
@@ -484,26 +578,33 @@ function go(t) {
   const ghost = h('div', { class: 'ghost', 'aria-hidden': 'true', inert: true }), y = main.scrollTop; ghost.append(...main.childNodes); main.after(ghost); ghost.scrollTop = y;
   tab = t; main.scrollTop = 0; redraw(); glide(ghost, { opacity: 0 }, { from: { opacity: 1 }, sp: { ms: 180, css: 'cubic-bezier(.2,.4,.4,1)' } }).then(() => ghost.remove());
 }
+const TABS = [['wallet', 'Cards', 'cards'], ['activity', 'Spending', 'pulse'], ['alerts', 'Alerts', 'bell'], ['settings', 'Settings', 'gear']];
+let lensAt = -1;
 function drawNav() {
-  const n = attention().length, b = (t, label, icon, count) => h('button', { 'aria-current': tab === t ? 'page' : null, onclick: () => tab === t ? main.scrollTo({ top: 0, behavior: 'smooth' }) : go(t) }, ic(icon), label, count ? h('i', { 'aria-label': plural(count, 'alert') }, String(count)) : null);
-  $('#nav').replaceChildren(b('wallet', 'Cards', 'cards'), b('activity', 'Spending', 'pulse'), h('button', { class: 'add', 'aria-label': 'Add a card', onclick: () => addCard() }, ic('plus')), b('alerts', 'Alerts', 'bell', n), b('settings', 'Settings', 'gear'));
+  const nav = $('#nav'), n = attention().length, at = TABS.findIndex(t => t[0] === tab);
+  if (!nav.firstChild) { lensAt = -1; nav.append(h('div', { class: 'tabs' }, h('i', { class: 'lensbar', 'aria-hidden': 'true' }), TABS.map(([t, label, icon]) => h('button', { onclick: () => tab === t ? main.scrollTo({ top: 0, behavior: 'smooth' }) : go(t) }, ic(icon), label))), h('button', { class: 'add', 'aria-label': 'Add a card', onclick: () => addCard() }, ic('plus'))); }
+  const lens = $('.lensbar', nav), bs = [...nav.querySelectorAll('.tabs button')]; bs.forEach((b, i) => i === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const bell = bs[2]; bell.querySelector('i')?.remove(); if (n) bell.append(h('i', { 'aria-label': plural(n, 'alert') }, String(n)));
+  if (at === lensAt) return; const was = lensAt, X = (i, s = '') => `translate3d(${i * 100}%,0,0)${s}`; lensAt = at;
+  if (was < 0) lens.style.transform = X(at); else glide(lens, { transform: X(at, ' scale(1,1)') }, { from: [{ transform: hold(lens).transform }, { transform: X(was + (at - was) * .55, ' scale(1.2,1.1)'), offset: .42 }], sp: { ms: 460, css: 'cubic-bezier(.3,.8,.2,1)' } });
 }
 const demoBanner = () => demo && h('div', { class: 'banner' }, h('span', null, 'Sample cards. Nothing here is saved.'), !DEMO_ONLY && h('button', { onclick: () => location.reload() }, 'Set up mine'));
 let results, shown = null, arriving = null, prior = null, wasPlain = true;
 const places = () => new Map([...main.querySelectorAll('.stack:not(.leaving) button')].map(b => [b.dataset.id, { b, r: b.getBoundingClientRect() }]).filter(x => x[1].r.width));
 function drawWallet() {
-  const cards = live(), sum = cards.reduce((a, c) => a + c.balance, 0), [d, ct] = money(sum).split('.');
-  const input = h('input', { id: 'q', type: 'search', placeholder: 'What are you buying?', 'aria-label': 'Search cards by store or by what you are buying', autocomplete: 'off', autocorrect: 'off', enterkeyhint: 'search', value: query, oninput: e => { query = e.target.value; drawResults(); } });
+  const cards = live(), doubt = cards.filter(c => c.unsure).length, sum = cards.reduce((a, c) => a + (c.unsure ? 0 : c.balance), 0), [d, ct] = money(sum).split('.');
+  const input = h('input', { id: 'q', type: 'search', placeholder: 'Try "dinner" or "$60 dinner"', 'aria-label': 'Search cards by store or by what you are buying', autocomplete: 'off', autocorrect: 'off', enterkeyhint: 'search', value: query, oninput: e => { query = e.target.value; planAt = ''; drawResults(); } });
   const had = document.activeElement?.id === 'q';
   const owned = Object.keys(CATS).filter(k => k !== 'department' && cards.some(c => c.cats.includes(k)));
   if (cat && !owned.includes(cat)) cat = '';
   prior = places(); results = h('div', { class: 'results' });
   const big = document.createTextNode(d), small = h('small', null, '.' + ct), totalEl = h('div', { class: 'total num' }, V.settings.hide ? '$••••' : [big, small]);
   if (!V.settings.hide && shown != null) roll(shown, sum, v => { shown = v; const [a, b] = money(v).split('.'); big.data = a; small.textContent = '.' + b; return totalEl.isConnected || !totalEl.parentNode; }); else shown = sum;
-  main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Stash'), h('div', { class: 'icons' },
+  const lit = [...new Set(cards.slice().sort((a, b) => b.balance - a.balance).map(c => c.color))];
+  main.replaceChildren(...[h('div', { class: 'aura', 'aria-hidden': 'true', style: { '--a': lit[0] || '#e0403c', '--b': lit[1] || '#f0a322' } }), demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Stash'), h('div', { class: 'icons' },
     h('button', { class: 'icb', 'aria-label': V.settings.hide ? 'Show balances' : 'Hide balances', onclick: () => { V.settings.hide = !V.settings.hide; save(); redraw(); } }, ic(V.settings.hide ? 'eyeoff' : 'eye')),
     cards.length > 1 && h('button', { class: 'icb', 'aria-label': 'Sort cards', onclick: sortSheet }, ic('sort')))),
-    cards.length ? [totalEl, h('p', { class: 'dim' }, `ready to spend on ${plural(cards.length, 'card')}`),
+    cards.length ? [totalEl, h('p', { class: 'dim' }, `ready to spend on ${plural(cards.length - doubt, 'card')}` + (doubt ? `, ${doubt} more to check` : '')),
       h('label', { class: 'search' }, ic('search'), input), owned.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by category' }, owned.map(k => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onclick: e => { cat = cat === k ? '' : k; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget && !!cat)); drawResults(); } }, CATS[k]))), results] : emptyWallet(),
   ].flat(2).filter(Boolean));
   if (cards.length) drawResults(); else if (V.cards.length) main.append(usedRow());
@@ -512,21 +613,25 @@ function drawWallet() {
 const usedRow = () => { const u = V.cards.filter(c => c.used); return u.length ? h('div', { class: 'list', style: { marginTop: '26px' } }, li('Used-up cards', { val: String(u.length), on: usedPage, chev: true })) : ''; };
 const emptyWallet = () => h('div', { class: 'empty' }, face({ name: 'Your first card', balance: 5000, color: '#0e4d5c', foil: 'c', number: '' }), h('h2', null, 'Put your gift cards in here'), h('p', null, 'Scan the barcode, type in the balance, and leave the plastic at home.'), btn('Add a card', () => addCard(), 'pri', 'scan'));
 function drawResults() {
-  const plain = !query.trim() && !cat, { hit, any } = find(query, cat), out = [], quiet = first || layers.length > 0;
+  const ask = askAmount(query), plain = !query.trim() && !cat, { hit, any } = ask && !ask.rest && !cat ? { hit: [], any: [] } : find(ask ? ask.rest : query, cat), plans = ask ? plansFor(ask, cat) : [], out = [], quiet = first || layers.length > 0;
   const had = quiet ? null : prior || places(); prior = null;
   if (plain) {
     const p = V.pending && cardBy(V.pending.id);
     if (p && !p.used) out.push(h('button', { class: 'strip', onclick: () => amountSheet(p, 'spend') }, h('i', { class: 'dot' }, ic('bag')), h('span', null, h('b', null, `Did you use your ${p.name} card?`), h('span', { class: 'dim sm' }, 'Tap to update the balance')), h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); V.pending = null; save(); redraw(); } }, ic('x'))));
+    const loose = V.cards.filter(c => !c.used && c.created > V.backupAt).length, quietly = (V.snooze || 0) > Date.now(), later = e => { e.stopPropagation(); V.snooze = Date.now() + 4 * DAY; save(); redraw(); }, no = h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Remind me later', onclick: later }, ic('x'));
+    if (!demo && !quietly && loose) out.push(h('button', { class: 'strip', onclick: backupSheet }, h('i', { class: 'dot warm' }, ic('shield')), h('span', null, h('b', null, loose === 1 ? "1 card isn't backed up" : `${loose} cards aren't backed up`), h('span', { class: 'dim sm' }, "Lose this phone and they're gone")), no));
+    else if (!demo && !quietly && meta && !meta.rec) out.push(h('button', { class: 'strip', onclick: setRecovery }, h('i', { class: 'dot warm' }, ic('key')), h('span', null, h('b', null, 'Forget your passcode a lot?'), h('span', { class: 'dim sm' }, 'Save a recovery key so you can always get in')), no));
     const here = live().map(c => [c, nearest(c)]).filter(x => x[1]).sort((a, b) => a[1].m - b[1].m);
     if (here[0] && here[0][1].m < 200) { const [c, n] = here[0]; out.push(h('button', { class: 'strip here', onclick: () => checkout(c) }, h('i', { class: 'dot' }, ic('pin')), h('span', null, h('b', null, `You're at ${n.label}`), h('span', { class: 'dim sm' }, `Use your ${V.settings.hide ? '' : money(c.balance) + ' '}${c.name} card`)), ic('chev'))); }
     else if (here[0]) out.push(h('div', { class: 'strip' }, h('i', { class: 'dot' }, ic('pin')), h('span', null, h('b', null, `${here[0][1].label} is ${miles(here[0][1].m)} away`), h('span', { class: 'dim sm' }, here.length > 1 ? `${plural(here.length, 'card')} you can use nearby` : 'Closest place to use a card')), h('button', { class: 'icb', 'aria-label': 'Refresh location', onclick: () => refreshNear(true) }, ic('rotate'))));
     else if (nearBusy) out.push(h('div', { class: 'strip' }, h('i', { class: 'dot' }, ic('pin')), h('span', { class: 'dim' }, 'Looking for your stores nearby…')));
     else if (nearErr) out.push(h('button', { class: 'strip', onclick: () => refreshNear(true) }, h('i', { class: 'dot' }, ic('pin')), h('span', { class: 'dim sm' }, nearErr), ic('rotate')));
     else if (!V.settings.near) out.push(h('button', { class: 'strip', onclick: () => refreshNear(true) }, h('i', { class: 'dot' }, ic('pin')), h('span', null, h('b', null, 'What can I use near me?'), h('span', { class: 'dim sm' }, 'Puts the closest stores on top')), ic('chev')));
-  } else if (hit.length) { const s = hit.reduce((a, c) => a + c.balance, 0); out.push(h('p', { class: 'sec', style: { marginTop: 0 }, role: 'status' }, plural(hit.length, 'card') + (hit.length === 1 ? ' works' : ' work'), h('span', { class: 'num' }, V.settings.hide ? '' : money(s)))); }
-  if (hit.length) out.push(stack(hit, plain && first));
+  } else if (plans.length) out.push(planCard(plans));
+  else if (hit.length) { const s = hit.reduce((a, c) => a + (c.unsure ? 0 : c.balance), 0); out.push(h('p', { class: 'sec', style: { marginTop: 0 }, role: 'status' }, plural(hit.length, 'card') + (hit.length === 1 ? ' works' : ' work'), h('span', { class: 'num' }, V.settings.hide ? '' : money(s)))); }
+  if (hit.length) out.push(plans.length ? h('p', { class: 'sec' }, 'All matching cards') : '', stack(hit, plain && first));
   if (!plain && any.length) out.push(h('p', { class: 'sec' }, hit.length ? 'Also works almost anywhere' : 'No store card for that, but this works almost anywhere'), stack(any));
-  if (!plain && !hit.length && !any.length) out.push(h('div', { class: 'empty' }, h('h2', null, 'No card for that'), h('p', null, 'Try a store name, or something like "dinner", "golf balls" or "headphones".')));
+  if (!plain && !hit.length && !any.length && !plans.length) out.push(h('div', { class: 'empty' }, h('h2', null, 'No card for that'), h('p', null, 'Try a store name, or something like "dinner", "golf balls" or "$60 dinner".')));
   if (plain) { out.push(usedRow()); first = false; }
   results.replaceChildren(...out.filter(Boolean));
   gloss();
@@ -544,7 +649,7 @@ function drawResults() {
   }
   wasPlain = plain;
 }
-const stack = (cards, anim) => h('div', { class: 'stack' }, cards.map((c, i) => { const f = face(c, { near: true }), b = h('button', { 'data-id': c.id, 'aria-label': `${c.name}, ${V.settings.hide ? 'balance hidden' : money(c.balance)}`, style: c.id === heroId ? { visibility: 'hidden' } : {}, onclick: e => detail(c.id, e.currentTarget) }, f);
+const stack = (cards, anim) => h('div', { class: 'stack' }, cards.map((c, i) => { const f = face(c, { near: true }), b = h('button', { 'data-id': c.id, 'aria-label': `${c.name}, ${V.settings.hide ? 'balance hidden' : c.unsure ? 'balance not checked' : money(c.balance)}`, style: c.id === heroId ? { visibility: 'hidden' } : {}, onclick: e => detail(c.id, e.currentTarget) }, f);
   if (anim) glide(b, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: `translate3d(0,${120 + i * 26}px,0)` }, sp: SPRING.soft, delay: Math.min(i, 9) * 34 }); return b; }));
 /* The light on the cards moves as you scroll. */
 function gloss() { const H = innerHeight; for (const b of main.querySelectorAll('.stack button')) { const y = b.getBoundingClientRect().top; if (y > -260 && y < H + 60) $('.gloss', b).style.transform = `translate3d(${(y / H * 90 - 45).toFixed(1)}%,0,0)`; } }
@@ -565,9 +670,9 @@ function detail(id, from) {
     const n = nearest(c), B = brandOf(c), flip = h('div', { class: 'flip' }, face(c, { near: !!from }), l.flipped && face(c, { back: true })), glow = h('i', { class: 'glow', style: { '--c0': c.color } });
     if (l.flipped) flip.style.transform = 'rotateY(180deg)';
     const hero = h('div', { class: 'hero', role: 'button', tabindex: '0', 'aria-label': 'Flip card', onclick: () => flipCard(l), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(l); } } }, glow, h('div', { class: 'lift' }, flip));
-    const bal = h('div', { class: 'bal num' }, V.settings.hide ? '••••' : money(c.balance)); if (!V.settings.hide && l.bal != null && l.bal !== c.balance) roll(l.bal, c.balance, v => { bal.textContent = money(v); }); l.bal = c.balance;
+    const bal = h('div', { class: 'bal num' }, V.settings.hide ? '••••' : amtOf(c)); if (!V.settings.hide && l.bal != null && l.bal !== c.balance && !c.unsure) roll(l.bal, c.balance, v => { bal.textContent = money(v); }); l.bal = c.balance;
     return [bar('', l.close, h('button', { class: 'icb', 'aria-label': c.fav ? 'Remove from favorites' : 'Add to favorites', 'aria-pressed': String(!!c.fav), onclick: () => { c.fav = !c.fav; save(); redraw(); const s = $('.bar .icb[aria-pressed] .ic', l.el); s && glide(s, { transform: 'none' }, { from: { transform: 'scale(.5)' }, sp: SPRING.pop }); } }, (() => { const s = ic('star'); if (c.fav) s.style.fill = 'currentColor'; return s; })()), h('button', { class: 'icb', 'aria-label': 'Edit card', onclick: () => editCard(c) }, ic('edit'))),
-      hero, h('div', { class: 'rest' }, [bal, h('p', { class: 'dim' }, c.checked ? `Checked ${shortDate(c.checked)}` : `Added ${shortDate(c.created)}`, c.start > c.balance && !V.settings.hide ? `, ${money(c.start)} to start` : '', n ? `, ${n.m < 160 ? "you're here now" : miles(n.m) + ' away'}` : ''),
+      hero, h('div', { class: 'rest' }, [bal, c.unsure && !c.used && h('button', { class: 'strip', style: { marginTop: '14px' }, onclick: () => balanceSheet(c) }, h('i', { class: 'dot' }, ic('search')), h('span', null, h('b', null, 'Check what is left on it'), h('span', { class: 'dim sm' }, 'You saved this one without knowing')), ic('chev')), h('p', { class: 'dim' }, c.unsure ? `Added ${shortDate(c.created)}` : c.checked ? `Checked ${shortDate(c.checked)}` : `Added ${shortDate(c.created)}`, c.start > c.balance && !V.settings.hide ? `, ${money(c.start)} to start` : '', n ? `, ${n.m < 160 ? "you're here now" : miles(n.m) + ' away'}` : ''),
       !c.used && h('div', { class: 'btns' }, btn('Use this card', () => checkout(c), 'pri', ROUTES[routeOf(c)][1]), routeOf(c) !== 'scan' && h('p', { class: 'dim sm mid' }, ROUTES[routeOf(c)][0])),
       h('div', { class: 'row3' }, !c.used && btn('Spent', () => amountSheet(c, 'spend')), btn('Add money', () => amountSheet(c, 'add')), btn('Correct it', () => amountSheet(c, 'set'))),
       h('div', { class: 'list' },
@@ -577,8 +682,7 @@ function detail(id, from) {
         c.also && li('Also works at', { val: c.also }),
         c.notes && li('Notes', { val: c.notes })),
       h('div', { class: 'list' },
-        balanceLink(c, B) && li('Check the balance', { sub: c.checkUrl ? new URL(c.checkUrl).hostname : `Opens results from ${hostOf(c.site) || B.site} only`, icon: 'search', href: balanceLink(c, B) }),
-        c.phone && li('Call to check the balance', { sub: c.phone, icon: 'keyb', href: 'tel:+' + c.phone.replace(/\D/g, '') }),
+        !c.used && li('Check the balance', { sub: 'The store tells you, AI reads it in', icon: 'search', on: () => balanceSheet(c) }),
         !c.used && !c.cats.includes('anywhere') && li(c.alert ? 'Arrival alert is on' : 'Alert me when I get there', { sub: c.alert ? 'Tap to change it' : 'Free, about a minute to set up', icon: 'bell', on: () => arrival(c) }),
         !c.used && !c.cats.includes('anywhere') && li(c.places?.length ? plural(c.places.length, 'pinned store') : 'Pin this store', { sub: c.places?.length ? 'Tap to add or remove' : "Do this while you're at the store", icon: 'pin', on: () => pins(c) }),
         c.expiry && !c.used && li('Remind me before it expires', { sub: 'Adds it to your calendar', icon: 'cal', on: () => expirySheet(c) })),
@@ -675,12 +779,12 @@ function pins(c) {
 }
 
 /* ---------- checkout ---------- */
-function checkout(c) {
+function checkout(c, step) {
   let wl, rot = false, drawn;
   const wake = () => navigator.wakeLock?.request('screen').then(w => wl = w).catch(() => {});
   const vis = () => document.visibilityState === 'visible' && wake();
   V.pending = { id: c.id, t: Date.now() }; save(); wake(); document.addEventListener('visibilitychange', vis);
-  const zone = h('div', { class: 'zone' }), way = routeOf(c), tip = h('p', { class: 'tip' }, { scan: "Turn your brightness all the way up. If it won't scan, read them the number.", pay: 'Tap the number to copy it for online checkout. To tap in a store, add this card to Apple Wallet.', redeem: 'Tap the code to copy it, then redeem it in their app or website.', number: 'Read the cashier this number. Tap it to copy.', photo: 'Show the cashier this photo.' }[way]);
+  const zone = h('div', { class: 'zone' }), way = routeOf(c), bare = !c.code && !c.number && !c.front && !c.back, tip = h('p', { class: 'tip' }, bare ? 'Pay with the plastic card, then tap below.' : { scan: "Turn your brightness all the way up. If it won't scan, read them the number.", pay: 'Tap the number to copy it for online checkout. To tap in a store, add this card to Apple Wallet.', redeem: 'Tap the code to copy it, then redeem it in their app or website.', number: 'Read the cashier this number. Tap it to copy.', photo: 'Show the cashier this photo.' }[way]);
   if (!c.code && c.number) zone.append(h('button', { class: 'digits num big', 'aria-label': 'Copy card number', onclick: () => copy(c.number, 'Number') }, /^\d{12,}$/.test(c.number) ? c.number.match(/.{1,4}/g).map(g => h('span', null, g)) : c.number));
   const slot = h('div', { class: 'slot' }); if (!c.code && c.number) zone.append(slot);
   /* photos can show the PIN, so they only come up when you ask */
@@ -694,14 +798,16 @@ function checkout(c) {
   };
   const l = page('pay', l => [
     h('div', { class: 'bar' }, h('button', { class: 'icb', 'aria-label': 'Close', onclick: () => done(false) }, ic('x')), h('h2', null, c.name), c.code && !SQUARE.has(c.code.format) ? h('button', { class: 'icb', 'aria-label': 'Turn the barcode sideways', onclick: () => { rot = !rot; paint(); } }, ic('rotate')) : h('span', { style: { width: '44px' } })),
+    step?.charge && h('p', { class: 'charge' }, step.label && h('span', null, step.label), 'Charge ', h('b', { class: 'num' }, money(step.charge))),
     zone, c.code && c.number && h('button', { class: 'digits num', 'aria-label': 'Copy card number', onclick: () => copy(c.number, 'Number') }, spaced(c.number)),
-    h('div', { class: 'meta' }, h('div', null, h('small', null, 'Balance'), h('b', { class: 'num' }, money(c.balance))), c.pin && (() => { let on = false; const b = h('b', { class: 'num' }, '••••'); return h('button', { onclick: () => { on = !on; b.textContent = on ? c.pin : '••••'; } }, h('small', null, (way === 'pay' ? 'Code' : 'PIN') + ', tap to show'), b); })(), way === 'pay' && c.expiry && h('div', null, h('small', null, 'Valid thru'), h('b', { class: 'num' }, c.expiry.slice(5, 7) + '/' + c.expiry.slice(2, 4)))),
+    h('div', { class: 'meta' }, h('div', null, h('small', null, 'Balance'), h('b', { class: 'num' }, amtOf(c))), c.pin && (() => { let on = false; const b = h('b', { class: 'num' }, '••••'); return h('button', { onclick: () => { on = !on; b.textContent = on ? c.pin : '••••'; } }, h('small', null, (way === 'pay' ? 'Code' : 'PIN') + ', tap to show'), b); })(), way === 'pay' && c.expiry && h('div', null, h('small', null, 'Valid thru'), h('b', { class: 'num' }, c.expiry.slice(5, 7) + '/' + c.expiry.slice(2, 4)))),
     tip, h('div', { class: 'asks' }, way === 'number' && tryB, !c.code && c.number && (c.back || c.front) && picB),
-    btn('Done paying', () => done(true))
+    btn(step?.more ? 'Paid, next card' : 'Done paying', () => done(true))
   ], () => { wl?.release?.().catch(() => {}); document.removeEventListener('visibilitychange', vis); removeEventListener('resize', paint); }, 'modal');
-  const done = ask => { l.close(); redraw(); if (ask) setTimeout(() => V && !layers.some(x => x.kind === 'sheet') && amountSheet(cardBy(c.id) || c, 'spend'), 240); };
+  const done = ask => { l.close(); redraw(); if (!ask) step?.stop?.(); if (ask) setTimeout(() => V && !layers.some(x => x.kind === 'sheet') && amountSheet(cardBy(c.id) || c, 'spend', step), 240); };
   addEventListener('resize', paint);
   if (c.code) drawCode(c.code).then(d => { drawn = d; paint(); glide(zone, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }); }).catch(() => { zone.replaceChildren(h('p', { class: 'tip' }, "This barcode couldn't be drawn. Use the number or your photo of the card.")); });
+  else if (bare) zone.append(h('p', { class: 'tip' }, 'No number or photo saved for this card yet. You can add them from Edit.'));
   else if (way === 'photo') showPic();
 }
 
@@ -758,18 +864,30 @@ function parsePaste(t) {
   return o;
 }
 function pasteSheet() {
-  sheet(l => { const ta = h('textarea', { id: 'paste', rows: 7, placeholder: 'Copy the whole gift card email, then paste it here' }), err = h('p', { class: 'err' });
+  let used = false; sheet(l => { const ta = h('textarea', { id: 'paste', rows: 7, placeholder: 'Copy the whole gift card email, then paste it here' }), err = h('p', { class: 'err' });
     return [h('h2', null, 'Paste a gift card email'), h('p', { class: 'dim' }, 'Stash pulls out the store, number, PIN and amount. It stays on your phone.'), h('label', { class: 'field' }, h('span', null, 'Email text'), ta), err,
-      h('div', { class: 'btns' }, btn('Pull out the details', () => { const o = parsePaste(ta.value); if (!o.number && !o.balance && !o.brand) return err.textContent = "Couldn't find card details in that. Try including the lines with the number and amount."; l.close(); editCard(null, o); }, 'pri'), btn('Cancel', () => l.close(), 'txt'))]; });
+      h('div', { class: 'btns' }, btn('Pull out the details', () => { const o = parsePaste(ta.value); if (!o.number && !o.balance && !o.brand) return err.textContent = "Couldn't find card details in that. Try including the lines with the number and amount."; used = true; l.close(); editCard(null, o); }, 'pri'), btn('Cancel', () => l.close(), 'txt'))]; }, () => { if (!used && !locking) finishBatch(); });
 }
 
 /* ---------- add and edit ---------- */
-const addCard = () => smartScan();
+const addCard = () => { batch = { ids: [] }; smartScan(); };
+/* Cards added in one sitting. After each save the camera is already waiting underneath for the next one. */
+let batch = null;
+function finishBatch() {
+  const b = batch; batch = null; if (!b?.ids.length || !V) return;
+  setTimeout(() => {
+    if (!V || layers.length) return; const cs = b.ids.map(cardBy).filter(Boolean), doubt = cs.filter(c => c.unsure); if (!cs.length) return;
+    if (cs.length === 1) return doubt.length ? balanceSheet(cs[0]) : afterAdd(cs[0]);
+    sheet(l => [h('h2', null, `${plural(cs.length, 'card')} added`), h('p', { class: 'dim' }, `${money(cs.reduce((a, c) => a + (c.unsure ? 0 : c.balance), 0))} more, always on you.` + (doubt.length ? ` ${doubt.length === 1 ? 'One still needs' : doubt.length + ' still need'} a balance check.` : '')),
+      doubt.length ? h('div', { class: 'list' }, doubt.map(c => mini(c, h('small', null, 'Check the balance'), () => { l.close(); balanceSheet(c); }))) : null,
+      h('div', { class: 'btns' }, !demo && btn('Back them up now', () => { l.close(); backupSheet(); }, 'pri', 'shield'), btn('Set up arrival alerts', () => { l.close(); go('alerts'); }, '', 'bell'), btn('Done', () => l.close(), 'txt'))]);
+  }, 520);
+}
 /* Snap the front, flip it, snap the back. The app works out the rest. */
-function smartScan() {
+function smartScan(top) {
   let stream, stop = false, busy = false, torch = false, known = null; const shots = [], seen = new Map();
   const video = h('video', { playsinline: true, muted: true, autoplay: true }); video.muted = true;
-  const msg = h('p', { class: 'msg', role: 'status' }, 'Starting camera…'), frame = h('div', { class: 'shade cardy' }), chip = h('p', { class: 'found hide' }, ic('check'), 'Barcode found'), skip = h('button', { class: 'pill hide', onclick: () => read() }, 'Nothing on the back'), flash = h('div', { class: 'flash' }), thumb = h('div', { class: 'thumb hide' });
+  const msg = h('p', { class: 'msg', role: 'status' }, 'Starting camera…'), frame = h('div', { class: 'shade cardy' }), last = batch?.ids.length && cardBy(batch.ids.at(-1)), chip = h('p', { class: 'found' + (last ? '' : ' hide') }, ic('check'), h('span', null, last ? `${last.name} saved` : 'Barcode found')), skip = h('button', { class: 'pill hide', onclick: () => read() }, 'Nothing on the back'), flash = h('div', { class: 'flash' }), thumb = h('div', { class: 'thumb hide' });
   const torchB = h('button', { class: 'icb hide', 'aria-label': 'Flashlight', onclick: () => { torch = !torch; stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch }] }).catch(() => {}); } }, ic('torch'));
   const shutter = h('button', { class: 'shutter', 'aria-label': 'Take photo', disabled: true, onclick: () => snap_() });
   const end = () => { stop = true; stream?.getTracks().forEach(t => t.stop()); AI.onprogress = null; };
@@ -790,22 +908,22 @@ function smartScan() {
     const over2 = h('div', { class: 'reading' }, h('div', { class: 'bar' }, h('button', { class: 'icb', 'aria-label': 'Cancel', onclick: () => l.close() }, ic('x'))), pics, say, bar2); l.el.append(over2); glide(over2, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }); glide(pics, { transform: 'none' }, { from: { transform: 'translate3d(0,26px,0) scale(.96)' }, sp: SPRING.soft });
     let line = ''; const tellMe = t => { line = t; say.textContent = t; };
     AI.onprogress = p => { bar2.classList.toggle('hide', p >= 1); bar2.firstChild.style.transform = `scaleX(${p})`; say.textContent = p < 1 ? 'Getting the reader ready, just this once' : line; };
-    let o; try { o = await readPhotos(shots.slice(0, 2), known, tellMe); } catch (e) { console.error(e); if (!stop) { l.close(undefined, 'hold'); editCard(null, {}); toast("Couldn't read those photos. Type it in below."); } return; }
-    if (stop || !layers.includes(l)) return; l.close(undefined, 'hold'); editCard(null, { smart: o });
+    let o; try { o = await readPhotos(shots.slice(0, 2), known, tellMe); } catch (e) { console.error(e); if (!stop) { l.close('keep', 'hold'); editCard(null, {}); toast("Couldn't read those photos. Type it in below."); } return; }
+    if (stop || !layers.includes(l)) return; l.close('keep', 'hold'); editCard(null, { smart: o });
   }
   const fromFiles = async files => { busy = true; try { const cv = []; for (const f of files.slice(0, 2 - shots.length || 1)) cv.push(await toCanvas(f, 1800)); busy = false; read(cv); } catch { busy = false; msg.textContent = "Couldn't open that photo."; } };
-  const l = page('scan', () => [video, frame, h('div', { class: 'bar' }, h('button', { class: 'icb', 'aria-label': 'Close', onclick: () => l.close() }, ic('x')), torchB), thumb, chip, msg, skip, flash,
+  const l = page('scan', () => [video, frame, h('div', { class: 'bar' }, last ? h('button', { class: 'done', onclick: () => l.close() }, 'Done', h('i', null, String(batch.ids.length))) : h('button', { class: 'icb', 'aria-label': 'Close', onclick: () => l.close() }, ic('x')), torchB), thumb, chip, msg, skip, flash,
     h('div', { class: 'deck' }, h('div', { class: 'trio' }, h('button', { class: 'side', onclick: () => { busy = true; pickFile('image/*', fromFiles, () => { busy = false; }, true); } }, ic('photo'), 'Photos'), shutter, h('button', { class: 'side', onclick: () => walletSheet(l, cv => read([cv])) }, ic('cards'), 'Wallet')),
-      h('div', { class: 'duo' }, h('button', { onclick: () => { l.close(undefined, 'hold'); editCard(null, {}); } }, 'Type it'), h('button', { onclick: () => { l.close(); pasteSheet(); } }, 'Paste email')))], end, 'modal');
+      h('div', { class: 'duo' }, h('button', { onclick: () => { l.close('keep', 'hold'); editCard(null, {}); } }, 'Type it'), h('button', { onclick: () => { l.close('keep'); pasteSheet(); } }, 'Paste email')))], r => { end(); if (r !== 'keep' && !locking) finishBatch(); }, 'modal', top);
   AI.warm().catch(() => {}); zxing().catch(() => {});
   (async () => {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } }); }
     catch (e) { msg.textContent = DEMO_ONLY ? "The camera works once it's on your Home Screen. Try Photos here." : e.name === 'NotAllowedError' ? 'Camera is blocked. Allow it for Stash in Settings, or use Photos.' : 'No camera here. Use Photos or type it in.'; return; }
     if (stop || busy) return stream.getTracks().forEach(t => t.stop());
-    video.srcObject = stream; await video.play().catch(() => {}); glide(video, { opacity: 1 }, { from: { opacity: 0 } }); if (!shots.length) msg.textContent = 'Fit the front in the frame and snap it'; shutter.disabled = false;
+    video.srcObject = stream; await video.play().catch(() => {}); glide(video, { opacity: 1 }, { from: { opacity: 0 } }); if (!shots.length) msg.textContent = last ? 'Ready for the next card' : 'Fit the front in the frame and snap it'; shutter.disabled = false;
     const track = stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {}; if (caps.torch) torchB.classList.remove('hide'); if (caps.focusMode?.includes?.('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     while (!stop && !known) { /* keep an eye out for a barcode the whole time */
-      if (!busy && video.videoWidth) try { const c = grab(.02, 1200); for (const x of await readCodes(c.getContext('2d').getImageData(0, 0, c.width, c.height))) { if (RETAIL.has(x.format)) continue; const id = x.format + x.text, n = (seen.get(id) || 0) + 1; seen.set(id, n); if (n >= (SQUARE.has(x.format) || x.format === 'PDF417' ? 1 : 2) && !known) { known = x; chip.classList.remove('hide'); glide(chip, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'translate3d(0,10px,0)' }, sp: SPRING.pop }); } } } catch (e) { console.error(e); }
+      if (!busy && video.videoWidth) try { const c = grab(.02, 1200); for (const x of await readCodes(c.getContext('2d').getImageData(0, 0, c.width, c.height))) { if (RETAIL.has(x.format)) continue; const id = x.format + x.text, n = (seen.get(id) || 0) + 1; seen.set(id, n); if (n >= (SQUARE.has(x.format) || x.format === 'PDF417' ? 1 : 2) && !known) { known = x; chip.lastChild.textContent = 'Barcode found'; chip.classList.remove('hide'); glide(chip, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'translate3d(0,10px,0)' }, sp: SPRING.pop }); } } } catch (e) { console.error(e); }
       await new Promise(r => setTimeout(r, 160));
     }
   })();
@@ -815,7 +933,7 @@ function walletSheet(from, onShot) {
     return [h('h2', null, 'Bring in an Apple Wallet card'), h('ol', { class: 'steps' }, h('li', null, 'Open the card in Wallet so its ', h('b', null, 'barcode or number'), ' is showing.'), h('li', null, 'Take a ', h('b', null, 'screenshot'), '.'), h('li', null, 'Choose it here. Stash reads the rest.')),
       h('p', { class: 'dim sm', style: { marginTop: '16px' } }, 'If a card only shows "Hold Near Reader", keep it in Wallet too. Tapping to pay works only from there.'), err,
       h('div', { class: 'btns' }, btn('Choose a screenshot', () => pickFile('image/*', async f => { try { const cv = await toCanvas(f, 1800); l.close(); onShot(cv); } catch { err.textContent = "Couldn't open that picture."; } }), 'pri', 'photo'),
-        btn('I have a pass file', () => pickFile('', async f => { try { const o = await readPass(f); l.close(); from.close(undefined, 'hold'); editCard(null, { smart: o }); } catch (e) { console.warn(e); err.textContent = "That isn't a Wallet pass file. They end in .pkpass."; } })), btn('Cancel', () => l.close(), 'txt'))]; });
+        btn('I have a pass file', () => pickFile('', async f => { try { const o = await readPass(f); l.close(); from.close('keep', 'hold'); editCard(null, { smart: o }); } catch (e) { console.warn(e); err.textContent = "That isn't a Wallet pass file. They end in .pkpass."; } })), btn('Cancel', () => l.close(), 'txt'))]; });
 }
 function dupe(d) { return V.cards.find(c => c.id !== d.id && ((d.number && c.number === d.number) || (d.code && c.code?.text === d.code.text))); }
 function editCard(card, seed = {}, resume) {
@@ -830,7 +948,7 @@ function editCard(card, seed = {}, resume) {
   const added = [], pv = h('div'), sug = h('div', { class: 'sug hide' }), err = h('p', { class: 'err', role: 'alert' }), codeBox = h('div'), colors = h('div', { class: 'cols' }), chips = h('div', { class: 'chips wrap' }), ph = h('div', { class: 'photos' });
   const routeBox = h('div'), prev = () => { pv.replaceChildren(face({ ...d, balance: cents(balText) || 0 })); const w = d.code || d.number || smart ? routeOf(d) : null; if (routeBox.dataset.w !== w) { routeBox.dataset.w = w || ''; routeBox.replaceChildren(...(w ? [h('div', { class: 'route' }, h('i', { class: 'dot' }, ic(ROUTES[w][1])), h('span', null, h('b', null, ROUTES[w][0]), h('span', { class: 'dim sm' }, ROUTES[w][2])))] : [])); } };
   /* a close-up of what the AI read, right under the box it filled in */
-  const proof = (k, sure, unsure) => smart?.crops?.[k] && h('div', { class: 'proof' }, h('img', { src: smart.crops[k], alt: 'Close-up from your photo' }), h('small', { class: smart.check.includes(k) ? 'warn' : 'dim' }, smart.check.includes(k) ? unsure || 'Not certain about this one. Make sure it matches.' : sure || 'Read from your photo. Give it a quick look.'));
+  const proof = (k, sure, unsure) => smart?.crops?.[k] && h('div', { class: 'proof' }, closeUp(smart.crops[k], 'Close-up from your photo'), h('small', { class: smart.check.includes(k) ? 'warn' : 'dim' }, smart.check.includes(k) ? unsure || 'Not certain about this one. Make sure it matches.' : sure || 'Read from your photo. Give it a quick look.'));
   const name = h('input', { id: 'f-store', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'words', placeholder: 'Target, Starbucks, anything', value: d.name, oninput: e => { d.name = e.target.value; const b = !d.cats.length && BRANDS.find(b => norm(b.name) === norm(d.name)); if (b) { d.color = b.color; d.cats = [...b.cats]; d.also ||= b.also; also.value = d.also; drawColors(); drawChips(); } clearTimeout(siteT); siteT = setTimeout(drawLogo, 400); prev(); suggest(); } });
   const also = T('also', { id: 'f-also', placeholder: 'Old Navy, Athleta' });
   const suggest = () => { const q = norm(d.name), m = q ? BRANDS.filter(b => norm(b.name).startsWith(q) || (q.length > 2 && norm(b.name).includes(q))).filter(b => b.name !== d.name).sort((a, b) => norm(b.name).startsWith(q) - norm(a.name).startsWith(q)).slice(0, 4) : []; sug.classList.toggle('hide', !m.length); sug.replaceChildren(...m.map(b => h('button', { type: 'button', onclick: () => { useBrand(b); name.value = b.name; also.value = b.also; sug.classList.add('hide'); prev(); drawColors(); drawChips(); drawLogo(); siteIn.value = ''; siteIn.placeholder = b.site || ''; } }, h('i', { class: 'sq', style: { background: b.color } }), b.name))); };
@@ -848,25 +966,32 @@ function editCard(card, seed = {}, resume) {
   const drawPh = () => ph.replaceChildren(...[['front', 'Front photo'], ['back', 'Back photo']].map(([k, t]) => { const b = h('button', { type: 'button', class: 'ph', 'aria-label': d[k] ? 'Remove ' + t : 'Add ' + t, onclick: () => d[k] ? confirmSheet(`Remove ${t.toLowerCase()}?`, 'You can add another one any time.', 'Remove', () => { d[k] = null; drawPh(); }) : pickFile('image/*', async f => { try { const id = await Photos.add(f); added.push(id); d[k] = id; drawPh(); } catch { toast("Couldn't open that photo"); } }) }, ic('photo'), t); if (d[k]) Photos.url(d[k]).then(u => { if (u) { b.style.backgroundImage = `url(${u})`; b.replaceChildren(); } }); return b; }));
   const num = T('number', { id: 'f-num', inputmode: 'text', autocapitalize: 'characters', placeholder: 'From the back of the card' });
   const bal = h('input', { id: 'f-bal', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '50.00', value: balText, oninput: e => { balText = e.target.value; d._bal = balText; prev(); } });
-  let saved = false;
+  /* the printed amount is only right for a card nobody has used, so ask */
+  const printed = smart && smart.balance && !smart.live ? smart.balance : 0; let cond = d.unsure ? 'unsure' : ''; if (printed && !resume) balText = bal.value = '';
+  const condHint = h('small', { class: 'dim', style: { display: 'block', margin: '8px 2px 0' } }), condSeg = segment('Has this card been used?', [['new', 'New'], ['used', 'Already used'], ['unsure', 'Not sure']], cond, k => setCond(k));
+  const setCond = k => { cond = k; err.textContent = ''; const put = t => { balText = bal.value = t; d._bal = t; }; d.unsure = k === 'unsure' || undefined; if (k === 'new' && printed) put((printed / 100).toFixed(2)); if (k === 'used') { if (cents(balText) === printed) put(''); bal.focus({ preventScroll: true }); } if (k === 'unsure') put(printed ? (printed / 100).toFixed(2) : balText); drawCond(); prev(); };
+  const drawCond = () => { condSeg.set(cond); condHint.textContent = { new: 'Full balance.', used: "Type what's left in Balance, like 3.46.", unsure: 'Save it now and Stash will help you check it next.' }[cond] || (printed ? `The card says ${money(printed)}. Has any of it been spent?` : ''); };
+  drawCond(); let saved = false;
   let saving = false;
   const commit = async force => {
     if (saving) return; if (pending.length) { saving = true; await Promise.allSettled(pending); saving = false; if (!layers.includes(l)) return; }
     err.textContent = ''; const v = cents(balText); d.name = d.name.trim(); d.number = d.number.replace(/\s/g, '');
     if (!d.name) { err.textContent = 'Add the store name.'; name.focus(); return; }
-    if (v == null || (isNew && !v)) { err.textContent = 'Add the balance, even if it is a guess. You can correct it later.'; bal.focus(); return; }
+    if (isNew && printed && !cond && v == null) { err.textContent = 'Is this card new, or has it been used?'; condSeg.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (!d.unsure && (v == null || (isNew && !v))) { err.textContent = "Add what's left on the card, or pick Not sure."; bal.focus(); return; }
     if (d.checkUrl) { try { const u = new URL(/^https?:/.test(d.checkUrl) ? d.checkUrl : 'https://' + d.checkUrl); if (!/^https?:$/.test(u.protocol)) throw 0; d.checkUrl = u.href; } catch { err.textContent = "That balance page link doesn't look right."; return; } }
     if (d.site) { const s = hostOf(d.site); if (!s) { err.textContent = "That store website doesn't look right. Try something like target.com."; return; } d.site = s; }
     const twin = dupe(d); if (twin && !force) return confirmSheet('You already have this card', `It matches your ${twin.name} card with ${money(twin.balance)}.`, 'Save it anyway', () => commit(true), false);
     delete d._bal; saved = true;
-    if (isNew) { d.balance = d.start = v; d.checked = Date.now(); V.cards.push(d); }
-    else { if (v !== card.balance) { d.tx.unshift({ id: uid(), t: Date.now(), type: 'set', amt: v - card.balance, bal: v, note: '' }); d.balance = v; d.used = v <= 0; d.checked = Date.now(); } V.cards[V.cards.findIndex(c => c.id === d.id)] = d; }
-    draft = null; changed().then(() => Photos.sweep()); l.close(); if (isNew) { tab = 'wallet'; query = ''; cat = ''; arriving = d.id; main.scrollTop = 0; } redraw(); sharpenLogos();
-    if (isNew) { navigator.storage?.persist?.().catch(() => {}); setTimeout(() => V && !layers.length && afterAdd(d), 900); } else toast('Saved');
+    if (isNew) { d.balance = v || 0; d.start = cond === 'used' && printed > d.balance ? printed : d.balance; if (!d.unsure) { delete d.unsure; d.checked = Date.now(); } V.cards.push(d); }
+    else { if (v !== card.balance) { d.tx.unshift({ id: uid(), t: Date.now(), type: 'set', amt: v - card.balance, bal: v, note: '' }); d.balance = v || 0; d.used = v <= 0; d.checked = Date.now(); delete d.unsure; } V.cards[V.cards.findIndex(c => c.id === d.id)] = d; }
+    draft = null; changed().then(() => Photos.sweep());
+    if (isNew) { (batch ||= { ids: [] }).ids.push(d.id); smartScan(l); tab = 'wallet'; query = ''; cat = ''; main.scrollTop = 0; navigator.storage?.persist?.().catch(() => {}); }
+    l.close(); redraw(); sharpenLogos(); if (!isNew) toast('Saved');
   };
   const note = smart && (smart.failed ? (DEMO_ONLY ? "The AI card reader isn't part of this demo. It runs in the installed app." : "The card reader couldn't load. It needs a connection the first time. Your photos are saved below.") : smart.voided ? 'Apple Wallet marks this pass as no longer valid. Check the balance before you count on it.' : !smart.number && !smart.code ? "I couldn't find a card number. Type it in, or go back and try a closer, sharper photo." : '');
   const l = page('form', l => [bar(isNew ? smart ? 'Check your card' : 'Add a card' : 'Edit card', l.close), pv, routeBox, note && h('p', { class: 'warn sm', style: { margin: '14px 2px 0' } }, note),
-    F('Store', name), proof('name'), sug, h('div', { class: 'row2' }, F('Balance', bal), F('Expires', h('input', { id: 'f-exp', type: 'date', value: d.expiry, oninput: e => { d.expiry = e.target.value; prev(); } }), null)), proof('balance', "The amount printed on the card. Change it if you've used some."), proof('expiry'),
+    F('Store', name), proof('name'), sug, h('div', { class: 'row2' }, F('Balance', bal), F('Expires', h('input', { id: 'f-exp', type: 'date', value: d.expiry, oninput: e => { d.expiry = e.target.value; prev(); } }), null)), isNew && !smart?.live && [condSeg, condHint], proof('balance', smart?.live ? '' : 'The amount printed on the card.'), proof('expiry'),
     F('Card number', num, !smart && 'Tip: tap the field, then use Scan Text to read it off the card.'), proof('number'), F('PIN or security code', T('pin', { id: 'f-pin', placeholder: 'Often under a scratch-off strip' })), proof('pin', '', "This wasn't labeled PIN, so make sure it's right."),
     h('p', { class: 'sec' }, 'Barcode'), codeBox,
     h('p', { class: 'sec' }, 'Photos', h('span', null, 'Your backup if a barcode fails')), ph,
@@ -876,7 +1001,7 @@ function editCard(card, seed = {}, resume) {
     F('Notes', h('textarea', { id: 'f-notes', value: d.notes, placeholder: 'Birthday gift from Grandma, online only…', oninput: e => d.notes = e.target.value })), F('Balance page link', T('checkUrl', { id: 'f-url', inputmode: 'url', autocapitalize: 'none', placeholder: 'Optional' })),
     !isNew && btn('Delete card', () => confirmSheet(`Delete ${card.name}?`, card.balance ? `It still has ${money(card.balance)}. This removes the number, barcode and history.` : 'This removes the number, barcode and history.', 'Delete card', () => { const at = V.cards.findIndex(c => c.id === card.id), gone = V.cards.splice(at, 1)[0]; saved = true; draft = null; l.close(); changed(); redraw(); toast(`${card.name} deleted`, 'Undo', () => { V.cards.splice(at, 0, gone); changed(); redraw(); }); }), 'txt bad', 'trash'),
     h('div', { class: 'save' }, err, btn(isNew ? 'Save card' : 'Save changes', () => commit(), 'pri'))
-  ], () => { if (!saved && !locking) { draft = null; added.forEach(id => Photos.drop(id)); } }, 'modal');
+  ], () => { if (!saved && !locking) { draft = null; added.forEach(id => Photos.drop(id)); if (isNew) finishBatch(); } }, 'modal');
   if (smart) for (const [k, blob, max] of [['front', smart.pics?.front], ['back', smart.pics?.back], ['logo', smart.logoPic, 400]]) if (blob) pending.push(Photos.add(blob, max || 1500).then(id => { added.push(id); d[k] = id; k === 'logo' ? (drawLogo(), prev()) : drawPh(); }).catch(() => {}));
   draft = { d, isNew }; prev(); drawColors(); drawChips(); drawCodeBox(); drawPh(); drawLogo();
   if (isNew && !d.name) suggest();
@@ -899,8 +1024,8 @@ function arrival(c) {
     26: [['Tap ', ['Copy the alert'], ' below, then open Shortcuts.'], ['Go to the ', ['Automation'], ' tab and tap ', ['+'], '.'], ['Choose ', ['Arrive'], ', tap ', ['Choose'], `, and pick your ${c.name}.`], ['Select ', ['Run Immediately'], ' and tap ', ['Next'], '.'], ['Start a blank automation, add ', ['Show Notification'], ', paste your alert, and tap ', ['Done'], '.']]
   };
   sheet((l, box) => {
-    const steps = h('ol', { class: 'steps' }), seg = h('div', { class: 'seg' });
-    const draw = () => { seg.replaceChildren(...[['27', 'iOS 27'], ['26', 'iOS 17 to 26']].map(([k, t]) => h('button', { 'aria-pressed': String(v === k), onclick: () => { v = k; draw(); } }, t))); steps.replaceChildren(...S[v].map(s => h('li', null, s.map(p => Array.isArray(p) ? h('b', null, p[0]) : p)))); }; draw();
+    const steps = h('ol', { class: 'steps' }), seg = segment('Your iOS version', [['27', 'iOS 27'], ['26', 'iOS 17 to 26']], v, k => { v = k; draw(); glide(steps, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }); });
+    const draw = () => { steps.replaceChildren(...S[v].map(s => h('li', null, s.map(p => Array.isArray(p) ? h('b', null, p[0]) : p)))); }; draw();
     return [h('h2', null, `Alert me at ${c.name}`), h('p', { class: 'dim' }, 'Your iPhone watches for the store, so this works even when Stash is closed. Do it once per store you visit.'), h('p', { class: 'quote' }, text), seg, steps,
       h('div', { class: 'btns' }, btn('Copy the alert', () => copy(text, 'Alert'), 'pri', 'copy'), h('a', { class: 'btn', href: 'shortcuts://' }, 'Open Shortcuts'), btn(c.alert ? 'Turn off tracking for this alert' : "It's set up", () => { c.alert = !c.alert; save(); l.close(); redraw(); toast(c.alert ? 'Arrival alert marked as on' : 'Also delete it in Shortcuts to stop the alert'); }, c.alert ? 'txt' : ''), !c.alert && btn('Later', () => l.close(), 'txt'))];
   });
@@ -932,6 +1057,7 @@ function attention() {
   const out = [];
   for (const c of live()) {
     const e = c.expiry ? daysTo(c.expiry) : null;
+    if (c.unsure) { out.push({ c, rank: .5, why: 'Balance not checked yet' }); continue; }
     if (e != null && e < 0) out.push({ c, rank: 0, why: `Expired ${shortDate(fromYmd(c.expiry))}. Call the store, many still honor it.`, hot: true });
     else if (e != null && e <= 60) out.push({ c, rank: 1 + e / 100, why: e === 0 ? 'Expires today' : `Expires in ${plural(e, 'day')}`, hot: e <= 14 });
     else if (idleDays(c) >= V.settings.idle) out.push({ c, rank: 3 - c.balance / 1e7, why: `Not used in ${plural(idleDays(c), 'day')}` });
@@ -943,7 +1069,7 @@ const mini = (c, sub, on, right) => h('button', { class: 'li', onclick: on }, lo
 function drawAlerts() {
   const a = attention(), cards = live().filter(c => !c.cats.includes('anywhere')), on = cards.filter(c => c.alert).length;
   main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Alerts')),
-    a.length ? h('div', { class: 'list' }, a.map(x => mini(x.c, h('small', { class: x.hot ? 'warn' : '' }, x.why), () => detail(x.c.id), h('span', { class: 'num' }, V.settings.hide ? '••••' : money(x.c.balance))))) : h('div', { class: 'strip', style: { marginTop: '14px' } }, h('i', { class: 'dot good' }, ic('check')), h('span', null, h('b', null, 'Nothing needs attention'), h('span', { class: 'dim sm' }, 'Expiring, forgotten and nearly empty cards show up here'))),
+    a.length ? h('div', { class: 'list' }, a.map(x => mini(x.c, h('small', { class: x.hot ? 'warn' : '' }, x.why), () => detail(x.c.id), h('span', { class: 'num' }, V.settings.hide ? '••••' : amtOf(x.c))))) : h('div', { class: 'strip', style: { marginTop: '14px' } }, h('i', { class: 'dot good' }, ic('check')), h('span', null, h('b', null, 'Nothing needs attention'), h('span', { class: 'dim sm' }, 'Expiring, forgotten and nearly empty cards show up here'))),
     cards.length ? [h('p', { class: 'sec' }, 'When I get to the store', h('span', null, `${on} of ${cards.length} on`)), h('div', { class: 'list', style: { marginTop: 0 } }, cards.sort((x, y) => (x.alert ? 1 : 0) - (y.alert ? 1 : 0) || y.balance - x.balance).map(c => mini(c, h('small', { class: c.alert ? 'good' : '' }, c.alert ? 'Alert on' : 'Tap to set up'), () => arrival(c))))] : null,
     V.cards.some(c => c.used && c.alert) ? h('div', { class: 'list' }, V.cards.filter(c => c.used && c.alert).map(c => mini(c, h('small', { class: 'warn' }, 'Used up. Delete its alert in Shortcuts, then tap here'), () => { c.alert = false; save(); redraw(); }))) : null,
     h('p', { class: 'sec' }, 'On my calendar'), h('div', { class: 'list', style: { marginTop: 0 } }, li('Monthly gift card check', { sub: 'A repeating nudge to use what you have', icon: 'cal', on: monthlySheet }), live().filter(c => c.expiry && daysTo(c.expiry) >= 0).sort((x, y) => x.expiry < y.expiry ? -1 : 1).map(c => li(`${c.name} expires ${shortDate(fromYmd(c.expiry))}`, { icon: 'clock', on: () => expirySheet(c) })))
@@ -978,7 +1104,7 @@ function drawSettings() {
   const noDemo = fn => () => demo ? toast('Not in the sample wallet') : fn();
   main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Settings')),
     h('p', { class: 'sec' }, 'Backup'), h('div', { class: 'list', style: { marginTop: 0 } }, li('Back up now', { sub: h('span', { class: !V.backupAt || V.changes > 10 ? 'warn' : '' }, since), icon: 'down', on: noDemo(backupSheet) }), li('Restore from a backup', { icon: 'up', on: noDemo(() => restoreFlow()) })), h('p', { class: 'dim sm', style: { margin: '8px 2px 0' } }, 'Your cards live only on this phone. If you lose it or delete the app, a backup is the only way to get them back.'),
-    h('p', { class: 'sec' }, 'Privacy'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Unlock with Face ID', null, meta?.bio, noDemo(() => meta.bio ? confirmSheet('Turn off Face ID?', "You'll unlock with your passcode.", 'Turn off', async () => { meta.bio = null; await DB.put('kv', 'meta', meta); redraw(); }) : enableFace())), li('Lock the app', { val: LOCKS.find(x => x[0] === s.lock)?.[1], on: () => choice('Lock the app', LOCKS, s.lock, v => s.lock = v) }), li('Change passcode', { on: noDemo(changePass) }), toggle('Hide balances', null, s.hide, () => { s.hide = !s.hide; save(); redraw(); }), li('Lock now', { icon: 'lock', on: noDemo(lock) })),
+    h('p', { class: 'sec' }, 'Privacy'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Unlock with Face ID', null, meta?.bio, noDemo(() => meta.bio ? confirmSheet('Turn off Face ID?', "You'll unlock with your passcode.", 'Turn off', async () => { meta.bio = null; await DB.put('kv', 'meta', meta); redraw(); }) : enableFace())), li('Lock the app', { val: LOCKS.find(x => x[0] === s.lock)?.[1], on: () => choice('Lock the app', LOCKS, s.lock, v => s.lock = v) }), li('Change passcode', { on: noDemo(changePass) }), li('Recovery key', { sub: h('span', { class: meta && !meta.rec ? 'warn' : '' }, meta?.rec ? `On since ${shortDate(meta.rec.at)}. Tap for a new one` : 'Off. Gets you back in if you forget'), icon: 'key', on: noDemo(setRecovery) }), toggle('Hide balances', null, s.hide, () => { s.hide = !s.hide; save(); redraw(); }), li('Lock now', { icon: 'lock', on: noDemo(lock) })),
     h('p', { class: 'sec' }, 'Reminders'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Stores near me', 'Checks when you open the app', s.near, () => { if (s.near) { s.near = false; pos = null; V.near = null; save(); redraw(); } else { s.near = true; refreshNear(true); } }), 'setAppBadge' in navigator && toggle('Number on the app icon', 'Counts cards that need attention', s.badge, async () => { if (!s.badge && 'Notification' in window && Notification.permission !== 'granted') { if (await Notification.requestPermission() !== 'granted') return toast('Allow notifications to show the number'); } s.badge = !s.badge; save(); redraw(); }), li('Flag a forgotten card after', { val: plural(s.idle, 'day'), on: () => choice('Flag a forgotten card after', [30, 45, 60, 90].map(n => [n, plural(n, 'day')]), s.idle, v => s.idle = v) }), li('Low balance is under', { val: money(s.low), on: () => choice('Low balance is under', [300, 500, 1000, 1500].map(n => [n, money(n)]), s.low, v => s.low = v) })),
     h('div', { class: 'list', style: { marginTop: '28px' } }, toggle('Store logos', "Found through Google, DuckDuckGo and the App Store. They see the store's name, never your card.", s.logos !== false, () => { s.logos = s.logos === false; if (!s.logos) { V.logos = {}; pics.clear(); window.caches?.delete(LOGO_CACHE); } save(); redraw(); sharpenLogos(); }), li('Used-up cards', { val: String(V.cards.filter(c => c.used).length), on: usedPage }), h('button', { class: 'li warn', onclick: noDemo(eraseAll) }, h('span', null, 'Erase everything'))),
     h('p', { class: 'dim sm', style: { margin: '18px 2px' } }, `Stash ${VERSION}. No account, no ads, no tracking. Store locations come from OpenStreetMap contributors.`)
@@ -1029,8 +1155,9 @@ function restoreFlow(onboard) {
 
 /* ---------- passcode, Face ID, lock ---------- */
 const lockEl = h('div', { class: 'lock hide' }); document.body.append(lockEl);
-const lockShow = (...k) => { const step2 = !lockEl.classList.contains('hide'); hold(lockEl); lockEl.style.opacity = lockEl.style.transform = ''; lockEl.inert = false; lockEl.className = 'lock'; lockEl.replaceChildren(...k.flat(3).filter(Boolean)); $('#app').inert = true; if (step2) [...lockEl.children].forEach((e, i) => e.classList.contains('logo') || glide(e, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'translate3d(28px,0,0)' }, sp: SPRING.quick, delay: i * 14 })); };
+const lockShow = (...k) => { const step2 = !lockEl.classList.contains('hide') && !lockEl.inert; hold(lockEl); lockEl.style.opacity = lockEl.style.transform = ''; lockEl.inert = false; lockEl.className = 'lock'; lockEl.replaceChildren(Glass.backdrop(), ...k.flat(3).filter(Boolean)); lockEl.scrollTop = 0; Glass.fit(lockEl); $('#app').inert = true; if (!step2) [...lockEl.querySelectorAll('.keys button')].forEach((e, i) => glide(e, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'scale(.7)' }, sp: SPRING.pop, delay: 40 + (i / 3 | 0) * 34 + i % 3 * 16 })); if (step2) [...lockEl.children].forEach((e, i) => e.classList.contains('logo') || e.classList.contains('wall') || glide(e, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'translate3d(28px,0,0)' }, sp: SPRING.quick, delay: i * 14 })); };
 const lockHide = () => { inertness(); if (lockEl.classList.contains('hide')) return; lockEl.inert = true; glide(lockEl, { opacity: 0, transform: 'scale(1.05)' }, { sp: SPRING.quick }).then(() => { if (!lockEl.inert) return; lockEl.className = 'lock hide'; lockEl.replaceChildren(); }); };
+addEventListener('resize', () => { if (lockEl.classList.contains('hide') || lockEl.inert) return; const w = $('.wall', lockEl); if (!w || Math.min(innerWidth, 520) + 'x' + innerHeight === Glass.size || document.activeElement?.tagName === 'INPUT') return; w.replaceWith(Glass.backdrop()); Glass.fit(lockEl); });
 const logo = () => h('img', { class: 'logo', src: 'icon-180.png', alt: '' });
 /* Six-digit keypad, or a longer password. Resolves through cb(passcode); cb returns an error message or nothing. */
 function askPass({ title, text, kind, extra, face, alt }, cb) {
@@ -1039,12 +1166,12 @@ function askPass({ title, text, kind, extra, face, alt }, cb) {
     const [f, i] = pw('lk', 'Password', extra === 'new'), b = btn('Continue', async () => { if (busy || !i.value) return; busy = true; b.disabled = true; const e = await cb(i.value); busy = false; b.disabled = false; if (e) { err.textContent = e; i.value = ''; i.focus(); } }, 'pri'); i.addEventListener('keydown', e => e.key === 'Enter' && b.click()); f.style.width = '100%';
     lockShow(logo(), h('h1', null, title), h('p', null, text), f, err, h('div', { class: 'btns' }, face && btn('Use Face ID', face, '', 'face'), b, alt)); i.focus(); return;
   }
-  const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: 6 }, () => h('i')));
+  const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: 6 }, () => h('i', { class: 'glassy' }, h('b'))));
   const press = async k => {
     if (busy) return; if (k === 'del') s = s.slice(0, -1); else if (s.length < 6) s += k; [...dots.children].forEach((d, i) => d.classList.toggle('on', i < s.length));
-    if (s.length === 6) { busy = true; err.textContent = ''; const e = await cb(s); busy = false; s = ''; if (e && dots.isConnected) { err.textContent = e; dots.classList.add('shake'); setTimeout(() => dots.classList.remove('shake'), 420); [...dots.children].forEach(d => d.classList.remove('on')); } }
+    if (s.length === 6) { busy = true; err.textContent = ''; dots.classList.add('wave'); const e = await cb(s); dots.classList.remove('wave'); busy = false; s = ''; if (e && dots.isConnected) { err.textContent = e; dots.classList.add('shake'); setTimeout(() => dots.classList.remove('shake'), 420); [...dots.children].forEach(d => d.classList.remove('on')); } }
   };
-  lockShow(logo(), h('h1', null, title), h('p', null, text), dots, err, h('div', { class: 'keys' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k => h('button', { onclick: () => press(k) }, k)), face ? h('button', { class: 'x', 'aria-label': 'Use Face ID', onclick: face }, ic('face')) : h('span'), h('button', { onclick: () => press('0') }, '0'), h('button', { class: 'x', 'aria-label': 'Delete', onclick: () => press('del') }, ic('del'))), alt);
+  lockShow(logo(), h('h1', null, title), h('p', null, text), dots, err, h('div', { class: 'keys' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k => h('button', { class: 'glassy', onclick: () => press(k) }, h('span', null, k))), face ? h('button', { class: 'x', 'aria-label': 'Use Face ID', onclick: face }, ic('face')) : h('span'), h('button', { class: 'glassy', onclick: () => press('0') }, h('span', null, '0')), h('button', { class: 'x', 'aria-label': 'Delete', onclick: () => press('del') }, ic('del'))), alt);
   askPass.key = press;
 }
 addEventListener('keydown', e => { if (!lockEl.classList.contains('hide') && !lockEl.inert && $('.dots', lockEl)) { if (/^\d$/.test(e.key)) askPass.key(e.key); else if (e.key === 'Backspace') askPass.key('del'); } else if (e.key === 'Escape' && layers.length) layers.at(-1).close(); });
@@ -1053,7 +1180,7 @@ async function setupMeta(pass, kind, raw) { const salt = rnd(16), k = await pass
 function newPass(title, text, done, alt) {
   const ask = kind => askPass({ title, text, kind, extra: 'new', alt: [btn(kind === 'pw' ? 'Use a 6-digit passcode' : 'Use a longer password', () => ask(kind === 'pw' ? 'pin' : 'pw'), 'txt'), alt].filter(Boolean) }, async p => {
     if (kind === 'pw' && p.length < 8) return 'Use at least 8 characters.'; if (kind !== 'pw' && (/^(\d)\1+$/.test(p) || '0123456789 9876543210'.includes(p))) return 'Too easy to guess. Try another.';
-    askPass({ title: 'Type it one more time', text: "There's no reset. If you forget it, only a backup can bring your cards back.", kind, extra: 'new', alt: btn('Start over', () => ask(kind), 'txt') }, async q => { if (p !== q) return "Those didn't match."; await done(p, kind); });
+    askPass({ title: 'Type it one more time', text: meta ? 'Same one again, to be sure.' : 'Next, you can save a key that gets you back in if you forget it.', kind, extra: 'new', alt: btn('Start over', () => ask(kind), 'txt') }, async q => { if (p !== q) return "Those didn't match."; await done(p, kind); });
   }); ask('pin');
 }
 /* Unwraps the vault key with the passcode. Wrong tries make you wait longer each time. */
@@ -1074,8 +1201,10 @@ async function cacheReader() {
 }
 const canFace = async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; } };
 /* Face ID unlocks a secret held by the phone's secure chip, and that secret unlocks the vault key. */
+let faceAsk = null; const stopFace = () => { faceAsk?.abort(); faceAsk = null; };
 async function faceSecret(id, salt) {
-  const c = await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id, transports: ['internal'] }], userVerification: 'required', timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
+  stopFace(); faceAsk = new AbortController();
+  const c = await navigator.credentials.get({ signal: faceAsk.signal, publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id, transports: ['internal'] }], userVerification: 'required', timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
   const r = c.getClientExtensionResults().prf?.results?.first; if (!r) throw new Error('noprf'); return new Uint8Array(r);
 }
 async function addFace(raw) {
@@ -1088,13 +1217,67 @@ async function addFace(raw) {
   } catch (e) { toast(e.message === 'noprf' ? 'Face ID unlock needs iOS 18 or later. Your passcode still works.' : 'Face ID was not set up'); return false; } finally { pickerOpen = 0; }
 }
 function enableFace() { askPass({ title: 'Type your ' + (meta.kind === 'pw' ? 'password' : 'passcode'), text: 'Then your phone will ask for Face ID.', kind: meta.kind, alt: btn('Cancel', lockHide, 'txt') }, async p => { let raw; try { raw = await rawKey(p); } catch (e) { return e.message; } lockShow(logo(), h('h1', null, 'Turn on Face ID'), h('p', null, "Your phone will call this a passkey. It's saved with your Apple passwords and unlocks only Stash."), h('div', { class: 'btns' }, btn('Turn on Face ID', async () => { await addFace(raw); raw.fill(0); lockHide(); redraw(); }, 'pri', 'face'), btn('Cancel', () => { raw.fill(0); lockHide(); }, 'txt'))); }); }
-function changePass() { askPass({ title: 'Current ' + (meta.kind === 'pw' ? 'password' : 'passcode'), text: '', kind: meta.kind, alt: btn('Cancel', lockHide, 'txt') }, async p => { let raw; try { raw = await rawKey(p); } catch (e) { return e.message; } newPass('New passcode', 'You will use this to open Stash.', async (n, kind) => { const bio = meta.bio; meta = { ...await setupMeta(n, kind, raw), bio }; raw.fill(0); await DB.put('kv', 'meta', meta); lockHide(); toast('Passcode changed'); }, btn('Cancel', lockHide, 'txt')); }); }
+/* ---------- getting back in ---------- */
+const faceRaw = async () => open_(await prfKey(await faceSecret(meta.bio.id, meta.bio.salt)), meta.bio.wrap);
+/* Saves a new passcode around the same vault key. Face ID and the recovery key keep working. */
+async function putPass(raw, pass, kind) { const { bio, rec } = meta; meta = { ...await setupMeta(pass, kind, raw), bio, rec }; await DB.put('kv', 'meta', meta); }
+/* Locks everything again under a brand new key. Used when Stash is already open and there is no other way to prove it's you.
+   Everything is encrypted first and written in one go, so it either all changes or nothing does. */
+async function rekey(pass, kind) {
+  await saveQ; const raw = rnd(32), k = await vaultKey(raw), shots = [];
+  for (const id of await DB.keys('photos')) { const b = await Photos.bytes(id); if (b) shots.push([id, await seal(k, b)]); }
+  const m = await setupMeta(pass, kind, raw), v = await seal(k, te.encode(JSON.stringify(V))), db = await DB.open();
+  await new Promise((ok, no) => { const t = db.transaction(['kv', 'photos'], 'readwrite'), kv = t.objectStore('kv'), ph = t.objectStore('photos'); kv.put(m, 'meta'); kv.put(v, 'vault'); shots.forEach(([id, x]) => ph.put(x, id)); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); });
+  meta = m; key = k; return raw;
+}
+/* Asks for proof it's you, by Face ID or passcode, then hands over the vault key. */
+function prove(title, then, { forgot } = {}) {
+  const stop = btn('Cancel', lockHide, 'txt'), face = meta.bio && (async () => { let raw; try { raw = await faceRaw(); } catch { return; } then(raw); });
+  askPass({ title, text: face ? 'Or tap the Face ID button.' : '', kind: meta.kind, face, alt: [forgot && btn('I forgot it', forgot, 'txt'), stop].filter(Boolean) }, async p => { let raw; try { raw = await rawKey(p); } catch (e) { return e.message; } then(raw); });
+  if (face) face();
+}
+function changePass() {
+  const set = raw => newPass('New passcode', 'You will use this to open Stash.', async (n, kind) => { await putPass(raw, n, kind); raw.fill(0); lockHide(); toast('Passcode changed'); }, btn('Cancel', () => { raw.fill(0); lockHide(); }, 'txt'));
+  const forgot = () => meta.bio || meta.rec ? forgotScreen(true) : insideReset();
+  prove('Current ' + (meta.kind === 'pw' ? 'password' : 'passcode'), set, { forgot });
+}
+function insideReset() {
+    lockShow(logo(), h('h1', null, "No problem, you're already in"), h('p', null, 'Stash is open, so you can set a new passcode without the old one.'), h('div', { class: 'btns' }, btn('Set a new passcode', () => newPass('New passcode', 'You will use this to open Stash.', async (n, kind) => { const raw = await rekey(n, kind); showRecovery(raw, () => { raw.fill(0); lockHide(); redraw(); toast('Passcode changed'); }); }, btn('Cancel', lockHide, 'txt')), 'pri'), btn('Cancel', lockHide, 'txt')));
+}
+function forgotScreen(inside) {
+  stopFace();
+  const after = raw => newPass('Choose a new passcode', "You're verified. Your cards are safe.", async (n, kind) => { await putPass(raw, n, kind); if (inside) { raw.fill(0); lockHide(); } else await enter(raw); toast('Passcode changed'); });
+  const back = () => inside ? lockHide() : unlockScreen(false), ways = meta.bio || meta.rec;
+  lockShow(logo(), h('h1', null, 'Forgot your passcode?'), h('p', null, ways ? 'Prove it\'s you, then pick a new one. Your cards stay exactly as they are.' : "Without Face ID or a recovery key, these cards can only be opened with the passcode. That's what keeps them safe. You can keep trying, or start again below."),
+    h('div', { class: 'btns' }, meta.bio && btn('Reset with Face ID', async () => { let raw; try { raw = await faceRaw(); } catch { return toast("Face ID didn't go through. Try again."); } after(raw); }, 'pri', 'face'), meta.rec && btn('Use my recovery key', () => askRecovery(after, () => forgotScreen(inside)), meta.bio ? '' : 'pri', 'key'),
+      inside && btn('Neither of those works', insideReset, 'txt'), !inside && btn('Restore from a backup', () => restoreFlow(put => create(put)), '', 'up'), !inside && btn('Erase and start over', startOver, 'bad'), btn(inside ? 'Cancel' : 'Go back', back, 'txt')));
+}
+function askRecovery(then, back) {
+  const i = h('input', { id: 'rk', type: 'text', autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX' }), err = h('p', { class: 'warn', role: 'alert', style: { minHeight: '24px' } });
+  const b = btn('Continue', async () => { b.disabled = true; try { if (cleanRecovery(i.value).length !== 20) throw new Error('A recovery key has 20 letters and numbers.'); let raw; try { raw = await open_(await recoveryKey(i.value), meta.rec.wrap); } catch { throw new Error("That key doesn't match. Check for a typo."); } then(raw); } catch (e) { err.textContent = e.message; b.disabled = false; } }, 'pri');
+  lockShow(logo(), h('h1', null, 'Enter your recovery key'), h('p', null, 'Look in Passwords or Notes, or wherever you saved it.'), h('label', { class: 'field', style: { width: '100%' } }, h('span', null, 'Recovery key'), i), err, h('div', { class: 'btns' }, b, btn('Go back', back, 'txt'))); i.focus();
+}
+/* Makes a recovery key. It starts working the moment you save or copy it, so a key you kept is never a dud. */
+function showRecovery(raw, done) {
+  const code = newRecovery(), text = `Stash recovery key: ${code}`; let on = null;
+  const turnOn = () => on ||= (async () => { meta.rec = { wrap: await seal(await recoveryKey(code), raw), at: Date.now() }; await DB.put('kv', 'meta', meta); next.classList.add('pri'); })();
+  const leave = async () => { pickerOpen = 0; if (on) await on; done(); }, next = btn("I've saved it", async () => { next.disabled = true; await turnOn(); leave(); });
+  pickerOpen = Date.now(); /* leaving to paste it somewhere shouldn't lock you out of this screen */
+  lockShow(logo(), h('h1', null, 'Your recovery key'), h('p', null, 'If you ever forget your passcode, this gets you back in. Save it in Passwords or Notes.'), h('div', { class: 'reckey num', role: 'img', 'aria-label': code }, code.split('-').map(x => h('span', null, x))),
+    h('div', { class: 'btns' }, btn('Save it', async () => { turnOn(); try { if (navigator.share) await navigator.share({ title: 'Stash recovery key', text }); else await copy(text, 'Recovery key'); } catch { /* closed the share sheet */ } }, 'pri', 'share'), h('div', { class: 'row2' }, btn('Copy', () => { turnOn(); copy(text, 'Recovery key'); }, '', 'copy'), next), btn('Skip for now', leave, 'txt')));
+}
+const setRecovery = () => prove('Make a recovery key', raw => showRecovery(raw, () => { raw.fill(0); lockHide(); redraw(); if (meta.rec) toast('Recovery key is on'); }));
+async function wipe() { key = V = null; meta = null; draft = null; tab = 'wallet'; query = ''; cat = ''; $('#nav').replaceChildren(); await DB.clear('photos'); await DB.clear('kv'); navigator.clearAppBadge?.().catch(() => {}); }
+function startOver() {
+  const i = h('input', { id: 'so', type: 'text', autocapitalize: 'characters', autocomplete: 'off', oninput: () => b.disabled = i.value.trim().toUpperCase() !== 'ERASE' }), b = btn('Erase everything', async () => { b.disabled = true; await wipe(); welcome(); }, 'bad'); b.disabled = true;
+  lockShow(logo(), h('h1', null, 'Erase and start over?'), h('p', null, "This deletes every card in Stash on this phone. You'd need the plastic cards to add them again."), h('label', { class: 'field', style: { width: '100%' } }, h('span', null, 'Type ERASE to confirm'), i), h('div', { class: 'btns' }, b, btn('Go back', () => forgotScreen(), 'txt')));
+}
 
-let locking = false;
-function lock() { locking = true; const keep = draft; closeAll(); locking = false; draft = keep; $('.toast')?.remove(); key = V = null; pos = null; heroId = null; shown = null; for (const u of ownPics.values()) URL.revokeObjectURL(u); ownPics.clear(); $('#nav').style.visibility = ''; closing = null; flying = 0; stale = false; over.replaceChildren(); $('.ghost')?.remove(); query = ''; cat = ''; main.replaceChildren(); $('#nav').replaceChildren(); unlockScreen(true); }
+let locking = false, newer = false; if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { newer = true; });
+function lock() { if (newer && !draft) { curtain.classList.remove('hide'); return location.reload(); } locking = true; const keep = draft; closeAll(); locking = false; draft = keep; $('.toast')?.remove(); key = V = null; pos = null; heroId = null; shown = null; for (const u of ownPics.values()) URL.revokeObjectURL(u); ownPics.clear(); $('#nav').style.visibility = ''; batch = null; closing = null; flying = 0; stale = false; over.replaceChildren(); $('.ghost')?.remove(); query = ''; cat = ''; main.replaceChildren(); $('#nav').replaceChildren(); unlockScreen(true); }
 function unlockScreen(auto) {
   const face = meta.bio && (async () => { try { const s = await faceSecret(meta.bio.id, meta.bio.salt); await enter(await open_(await prfKey(s), meta.bio.wrap)); } catch { /* fall back to the passcode */ } });
-  askPass({ title: 'Stash is locked', text: meta.kind === 'pw' ? 'Type your password.' : 'Enter your passcode.', kind: meta.kind, face }, async p => { let raw; try { raw = await rawKey(p); } catch (e) { return e.message; } await enter(raw); });
+  askPass({ title: 'Stash is locked', text: meta.kind === 'pw' ? 'Type your password.' : 'Enter your passcode.', kind: meta.kind, face, alt: btn('Forgot passcode?', () => forgotScreen(), 'txt') }, async p => { let raw; try { raw = await rawKey(p); } catch (e) { return e.message; } await enter(raw); });
   if (auto && face && document.visibilityState === 'visible') face();
 }
 /* Cover the screen in the app switcher, and lock after the time you chose. */
@@ -1122,7 +1305,7 @@ function welcome() {
 function create(then) {
   newPass('Choose a passcode', 'It locks your cards with encryption. Only you can open them.', async (p, kind) => {
     const raw = rnd(32); meta = await setupMeta(p, kind, raw); await DB.put('kv', 'meta', meta); key = await vaultKey(raw); V = freshVault(); await save(); navigator.storage?.persist?.().catch(() => {});
-    const fin = async () => { raw.fill(0); lockHide(); redraw(); if (then) await then(); };
+    const go2 = async () => { raw.fill(0); first = true; lockHide(); redraw(); if (then) await then(); }, fin = () => showRecovery(raw, go2);
     if (await canFace()) lockShow(logo(), h('h1', null, 'Unlock with Face ID?'), h('p', null, "Your phone will call this a passkey. It's saved with your Apple passwords and unlocks only Stash."), h('div', { class: 'btns' }, btn('Turn on Face ID', async () => { await addFace(raw); fin(); }, 'pri', 'face'), btn('Not now', fin, 'txt'))); else await fin();
   });
 }
