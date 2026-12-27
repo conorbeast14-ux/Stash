@@ -167,3 +167,13 @@ const WORDS = {
   rides: 'ride rides taxi cab',
   delivery: 'delivery deliver takeout'
 };
+
+/* The stores' own balance pages, each one opened and checked in December 2026. */
+const BALANCE = {
+  'Target': 'https://www.target.com/guest/gift-card-balance', 'Walmart': 'https://www.walmart.com/account/giftcards/balance', 'The Home Depot': 'https://www.homedepot.com/gift-cards/balance', "Lowe's": 'https://wbiprod.storedvalue.com/wbir/clients/lowes', 'Best Buy': 'https://www.bestbuy.com/gift-card-balance',
+  "Dick's Sporting Goods": 'https://www.dickssportinggoods.com/s/gift-cards', 'Golf Galaxy': 'https://www.golfgalaxy.com/s/gift-cards', 'Nike': 'https://www.nike.com/orders/gift-card-lookup', 'Foot Locker': 'https://www.footlocker.com/giftcards/checkbalance.html', 'DSW': 'https://giftcards.dsw.com/checkbalance', 'REI': 'https://www.rei.com/gift-card/balance',
+  "Macy's": 'https://www.macys.com/account/giftcardbalance', "Bloomingdale's": 'https://www.bloomingdales.com/account/giftcardbalance', 'Nordstrom': 'https://www.nordstrom.com/nordstrom-gift-cards', "Kohl's": 'https://www.kohls.com/giftcard/gift_card_check_balance.jsp', 'TJ Maxx': 'https://wbiprod.storedvalue.com/wbir/clients/tjmaxx', 'Marshalls': 'https://wbiprod.storedvalue.com/wbir/clients/marshalls', 'HomeGoods': 'https://wbiprod.storedvalue.com/wbir/clients/homegoods',
+  'Sephora': 'https://www.sephora.com/beauty/giftcards', 'Zara': 'https://www.zara.com/us/en/z-zara-card/balance', 'Pottery Barn': 'https://www.potterybarn.com/customer-service/gift-services/svc-balance.html', 'GameStop': 'https://wbiprod.storedvalue.com/wbir/clients/gamestop', 'AMC Theatres': 'https://www.amctheatres.com/gift-cards/check-balance', 'Disney': 'https://www.disneygiftcard.com/checkbalance',
+  'Starbucks': 'https://www.starbucks.com/gift', "Dunkin'": 'https://www.dunkindonuts.com/gift-card/', 'Panera Bread': 'https://www.panerabread.com/en-us/gift-cards/balance.html', "McDonald's": 'https://merchant.wgiftcard.com/rbc/mcdonalds', 'Olive Garden': 'https://darden.gift.solutions/', 'LongHorn Steakhouse': 'https://darden.gift.solutions/', 'Texas Roadhouse': 'https://www.texasroadhouse.com/gift-cards',
+  'Mastercard Gift Card': 'https://balance.mastercardgiftcard.com/', 'American Express Gift Card': 'https://balance.amexgiftcard.com/'
+};

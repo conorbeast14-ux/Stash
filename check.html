@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stash</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;padding:32px 28px;color:#f5f3ef;font:17px/1.45 -apple-system,system-ui,sans-serif;background:radial-gradient(70% 45% at -5% 70%,#ff3b30a0,transparent 75%),radial-gradient(65% 40% at 108% 62%,#ffab1f88,transparent 75%),radial-gradient(80% 40% at 50% 108%,#ff5a2a80,transparent 75%),#050506}
+img{width:74px;height:74px;border-radius:18px;margin-bottom:22px}h1{font-size:26px;line-height:1.2;margin:0 0 8px;text-wrap:balance}p{margin:0;color:#cfccc6;max-width:32ch;text-wrap:balance}
+a{display:none;margin-top:26px;min-height:54px;align-items:center;justify-content:center;width:100%;max-width:340px;border-radius:27px;background:linear-gradient(#fff,#e6e3dc);color:#000;font-weight:650;text-decoration:none}a.on{display:flex}
+.bar{width:150px;height:4px;border-radius:2px;background:#ffffff26;overflow:hidden;margin-top:26px}.bar i{display:block;height:100%;width:40%;border-radius:2px;background:#fff;animation:go 1.1s ease-in-out infinite alternate}@keyframes go{from{transform:translateX(-20%)}to{transform:translateX(170%)}}.still .bar{display:none}
+</style>
+</head>
+<body>
+<img src="icon-180.png" alt="">
+<h1 id="h">One second</h1><p id="p" role="status">Taking you to the store's balance page.</p><div class="bar"><i></i></div><a id="a" rel="noreferrer">Open the store page</a>
+<script>
+const q = new URLSearchParams(location.hash.slice(1)), $ = i => document.getElementById(i), pair = q.has('k'); let url = ''; try { const u = new URL(q.get('u')); if (u.protocol === 'https:') url = u.href; } catch { /* none given */ }
+if (pair) { $('h').textContent = 'Connecting'; $('p').textContent = 'Looking for the Stash helper in Safari.'; }
+const SAY = {
+  paired: ['Autofill is ready', 'Go back to Stash and check a balance. It will type everything in for you.'], go: ['Here we go', "Taking you to the store's balance page."], old: ['That link has expired', 'Go back to Stash and start the check again.'],
+  unpaired: ['One step left', 'Go back to Stash and tap Connect. Then try the check again.'], error: ["Couldn't connect", 'Open Safari settings and make sure Userscripts is allowed on this website, then try again.'],
+  none: pair ? ["I can't see the helper yet", 'Make sure Userscripts is turned on, allowed on all websites, and has Stash Autofill installed. Then try again from Stash.'] : ["Autofill isn't on", 'You can still check the balance. Copy each detail from Stash as you need it.']
+};
+const show = k => { const [h, p] = SAY[k]; $('h').textContent = h; $('p').textContent = p; if (k !== 'go') { document.body.classList.add('still'); history.replaceState(null, '', location.pathname); if (url && k !== 'paired') { $('a').href = url; $('a').classList.add('on'); } } };
+let n = 0; const t = setInterval(() => { const k = document.documentElement.dataset.stash; if (k) { clearInterval(t); show(k); } else if (++n > 50) { clearInterval(t); show('none'); } }, 100);
+if (!q.has('k') && !q.has('d')) { clearInterval(t); show('old'); }
+</script>
+</body>
+</html>

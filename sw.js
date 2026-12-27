@@ -1,7 +1,7 @@
 /* Keeps a copy of the app on the phone so it opens with no signal.
    App files: newest version when online, saved copy when offline. Big files that never change: saved copy first. */
-const CACHE = 'stash-v7', LOGOS = 'logos-1', READER = 'ai-1';
-const FILES = ['./', 'index.html', 'app.js', 'brands.js', 'motion.js', 'glass.js', 'smart.js', 'reader.js', 'ort.mjs', 'zxing.js', 'font.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'stash-v8', LOGOS = 'logos-1', READER = 'ai-1';
+const FILES = ['./', 'index.html', 'app.js', 'brands.js', 'motion.js', 'glass.js', 'snap.js', 'smart.js', 'reader.js', 'ort.mjs', 'zxing.js', 'font.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 const FIXED = /(zxing\.js|font\.woff2|icon-\d+\.png)$/;
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('stash-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
