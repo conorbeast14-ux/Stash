@@ -24,11 +24,12 @@ const q = new URLSearchParams(location.hash.slice(1)), $ = i => document.getElem
 if (pair) { $('h').textContent = 'Connecting'; $('p').textContent = 'Looking for the Stash helper in Safari.'; }
 const SAY = {
   paired: ['Autofill is ready', 'Go back to Stash and check a balance. It will type everything in for you.'], go: ['Here we go', "Taking you to the store's balance page."], old: ['That link has expired', 'Go back to Stash and start the check again.'],
+  stale: ['Autofill needs its update', 'In Stash, open Settings, then Autofill, and tap Update. It takes a minute.'],
   unpaired: ['One step left', 'Go back to Stash and tap Connect. Then try the check again.'], error: ["Couldn't connect", 'Open Safari settings and make sure Userscripts is allowed on this website, then try again.'],
   none: pair ? ["I can't see the helper yet", 'Make sure Userscripts is turned on, allowed on all websites, and has Stash Autofill installed. Then try again from Stash.'] : ["Autofill isn't on", 'You can still check the balance. Copy each detail from Stash as you need it.']
 };
 const show = k => { const [h, p] = SAY[k]; $('h').textContent = h; $('p').textContent = p; if (k !== 'go') { document.body.classList.add('still'); history.replaceState(null, '', location.pathname); if (url && k !== 'paired') { $('a').href = url; $('a').classList.add('on'); } } };
-let n = 0; const t = setInterval(() => { const k = document.documentElement.dataset.stash; if (k) { clearInterval(t); show(k); } else if (++n > 50) { clearInterval(t); show('none'); } }, 100);
+let n = 0; const t = setInterval(() => { const k = document.documentElement.dataset.stash === 'paired' && !(document.documentElement.dataset.stashv >= 2) ? 'stale' : document.documentElement.dataset.stash; if (k) { clearInterval(t); show(k); } else if (++n > 50) { clearInterval(t); show('none'); } }, 100);
 if (!q.has('k') && !q.has('d')) { clearInterval(t); show('old'); }
 </script>
 </body>

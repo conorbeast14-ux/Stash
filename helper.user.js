@@ -1,18 +1,19 @@
 // ==UserScript==
 // @name         Stash Autofill
 // @description  Types your gift card details into the store's balance page, then hands the balance back to Stash. Only works when you start a check from Stash.
-// @version      1.0.0
+// @version      1.1.0
 // @match        https://*/*
 // @grant        GM.setValue
 // @grant        GM.getValue
 // @grant        GM.deleteValue
-// @grant        GM.setClipboard
+// @grant        GM.xmlHttpRequest
 // @run-at       document-end
 // @updateURL    https://conorbeast14-ux.github.io/Stash/helper.user.js
 // @downloadURL  https://conorbeast14-ux.github.io/Stash/helper.user.js
 // ==/UserScript==
 (async () => {
   'use strict';
+  const VERSION = 2;
   const HOME = 'https://conorbeast14-ux.github.io/Stash/check.html', LIFE = 10 * 60e3, top_ = window === window.top;
   const unb = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const read = async k => { try { const v = await GM.getValue(k, null); return typeof v === 'string' ? JSON.parse(v) : v; } catch { return null; } };
@@ -20,7 +21,7 @@
 
   /* ---- the hand-off page: takes one locked card from Stash and goes to the store ---- */
   if (top_ && location.origin + location.pathname === HOME) {
-    const root = document.documentElement, q = new URLSearchParams(location.hash.slice(1)), clean = () => history.replaceState(null, '', location.pathname);
+    const root = document.documentElement; root.dataset.stashv = VERSION; const q = new URLSearchParams(location.hash.slice(1)), clean = () => history.replaceState(null, '', location.pathname);
     if (q.get('k')) { await write('pair', q.get('k')); clean(); root.dataset.stash = (await read('pair')) ? 'paired' : 'error'; return; }
     if (q.get('d')) {
       const pair = await read('pair'); if (!pair) { root.dataset.stash = 'unpaired'; return; }
@@ -38,7 +39,7 @@
   const job = await read('job'); if (!job) return;
   if (job.until < Date.now()) { await GM.deleteValue('job'); return; }
   const base = x => x.split('.').slice(-2).join('.'), MAKERS = ['storedvalue.com', 'wgiftcard.com', 'sgiftcard.com', 'cashstar.com', 'gift.solutions', 'mycardwallet.com', 'giftcardmall.com', 'giftcards.com', 'givex.com', 'paytronix.com', 'valutec.net', 'vanillagift.com', 'mastercardgiftcard.com', 'amexgiftcard.com', 'myprepaidcenter.com', 'prepaidgiftbalance.com', 'buyatab.com'];
-  const okHost = host => base(host) === base(new URL(job.url).hostname) || MAKERS.includes(base(host)); if (!okHost(location.hostname)) return;
+  const okHost = host => (job.hosts || [base(new URL(job.url).hostname)]).includes(base(host)) || MAKERS.includes(base(host)); if (!okHost(location.hostname)) return;
 
   /* ---- working out which box is which ---- */
   const near = e => { /* the words closest in front of a box, for pages that don't label theirs */
@@ -86,7 +87,34 @@
     for (const re of [new RegExp(`(?:balance|remaining|available)\\b[^$\\n]{0,60}(?:\\n[^$\\n]{0,50}){0,3}?${M}`, 'gi'), new RegExp(`${M}[^$\\n]{0,12}\\n?[^$\\n]{0,24}(?:remaining|available|balance|left)\\b`, 'gi')]) for (const m of t.matchAll(re)) { if (/minimum|at least|or more|up to|orders? (of|over)|spend|purchase of|save/i.test(m[0])) continue; const v = +m[1].replace(/,/g, '') * 100 + +(m[2] || 0); if (v <= 200000) out.push(v); }
     return [...new Set(out)];
   }
-  function lookForBalance() { if (!job.filled) return; const v = amounts().find(a => !(job.base || []).includes(a)); if (v != null && !(state.st === 'found' && state.v === v)) tell({ st: 'found', v }); }
+  let maybe = null; /* the same amount has to show up twice in a row, so a number still counting up isn't taken */
+  function lookForBalance() { if (!job.filled) return; const v = amounts().find(a => !(job.base || []).includes(a)); if (v == null) { maybe = null; return; } if (maybe !== v) { maybe = v; return; } if (!(state.st === 'found' && state.v === v)) { tell({ st: 'found', v }); } }
+
+  /* ---- sending the answer home ---- */
+  /* iPhone only lets a notification open a Home Screen app. So the balance goes to Stash as one, locked so only your Stash can read it,
+     straight from this phone to Apple and back. Nobody else is involved. */
+  const enc = t => new TextEncoder().encode(t), b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), join = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+  const hkdf = async (salt, ikm, info, n) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), n * 8));
+  async function lockFor(p, text) {
+    const theirs = unb(p.p), auth = unb(p.a), mine = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), pub = new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey)), salt = crypto.getRandomValues(new Uint8Array(16));
+    const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, { name: 'ECDH', namedCurve: 'P-256' }, false, []) }, mine.privateKey, 256)), ikm = await hkdf(auth, shared, join(enc('WebPush: info\0'), theirs, pub), 32);
+    const key = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, enc('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt']), iv = await hkdf(salt, ikm, enc('Content-Encoding: nonce\0'), 12);
+    return join(salt, new Uint8Array([0, 0, 16, 0, 65]), pub, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, join(enc(text), new Uint8Array([2])))));
+  }
+  async function sendHome(v) {
+    const p = job.push; if (!p) return false;
+    try {
+      const part = o => b64(enc(JSON.stringify(o))), head = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({ aud: new URL(p.e).origin, exp: Math.floor(Date.now() / 1000) + 3600, sub: HOME }), key = await crypto.subtle.importKey('jwk', p.k, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+      const jwt = head + '.' + b64(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc(head)))), data = await lockFor(p, JSON.stringify({ id: job.id, name: job.name, v }));
+      const res = await new Promise((ok, no) => { const o = { method: 'POST', url: p.e, data, timeout: 12000, headers: { Authorization: `vapid t=${jwt}, k=${p.u}`, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '900', Urgency: 'high', Topic: 'stashbalance' }, onload: ok, onerror: no, ontimeout: no }; const q = GM.xmlHttpRequest(o); q?.then?.(ok, no); });
+      return res.status >= 200 && res.status < 300;
+    } catch { return false; }
+  }
+  /* Copies right inside your tap, which is the only moment iPhone allows it, and only says so if it really worked. */
+  function copyNow(t) {
+    let byApi = Promise.resolve(false); try { byApi = navigator.clipboard.writeText(t).then(() => true, () => false); } catch { /* not allowed on this page */ }
+    let did = false; const grab = e => { e.stopImmediatePropagation(); e.preventDefault(); e.clipboardData.setData('text/plain', t); did = true; }, a = document.createElement('textarea'); a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px'; addEventListener('copy', grab, true); document.body.append(a); a.focus({ preventScroll: true }); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch { /* old way not available */ } removeEventListener('copy', grab, true); a.remove(); return ok && did ? Promise.resolve(true) : byApi;
+  }
 
   /* ---- telling you what's going on, in one small panel on the main page ---- */
   function tell(s) { state = s; const k = JSON.stringify(s); if (k === said) return; said = k; if (top_) draw(s); else window.top.postMessage({ stash: 1, s }, '*'); }
@@ -96,15 +124,20 @@
   const el = (tag, cls, text, on) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (on) n.addEventListener('click', on); return n; };
   const dollars = v => '$' + (v / 100).toFixed(2), NAMES = { number: 'number', pin: 'PIN', month: 'month', year: 'year', exp: 'date' };
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
-  async function put(t, b, done) { try { await GM.setClipboard(t, 'text/plain'); } catch { try { await navigator.clipboard.writeText(t); } catch { b.textContent = "Couldn't copy"; return; } } b.textContent = done; }
+  const put = (t, b, done) => copyNow(t).then(ok => { b.textContent = ok ? done : "Couldn't copy"; return ok; });
+  let sent = null; /* the amount already sent home, so a banner isn't sent twice */
   function draw(s) {
     if (!shadow) { const host = el('div'); host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:0;right:0;bottom:0;pointer-events:none'; shadow = host.attachShadow({ mode: 'closed' });
-      const css = el('style', '', `.c{pointer-events:auto;box-sizing:border-box;margin:0 auto calc(12px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:440px;color:#f5f3ef;font:16px/1.4 -apple-system,system-ui,sans-serif;background:linear-gradient(155deg,#ffffff2b,#ffffff10 42%,#ffffff1a),#141416e6;-webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);border-radius:28px;padding:15px 16px 16px;box-shadow:inset 0 1px .5px #ffffff66,inset 0 -1px .5px #ffffff26,0 12px 40px #0009;animation:up .42s cubic-bezier(.3,1.2,.4,1)}@keyframes up{from{transform:translate3d(0,120%,0)}}.t{display:flex;align-items:center;gap:10px;font-weight:650}.t b{flex:1;font-weight:650}.x{width:36px;height:36px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font:20px/1 system-ui}p{margin:4px 0 0;color:#cfccc6;font-size:15px}.v{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:2px}.r{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}button{font:600 15px/1 -apple-system,system-ui;color:#fff;border:0;border-radius:22px;min-height:44px;padding:0 15px;background:#ffffff1f}.p{flex:1 0 100%;min-height:50px;border-radius:25px;font-size:16px;background:linear-gradient(#fff,#e6e3dc);color:#000}@media (prefers-reduced-motion:reduce){.c{animation:none}}`); card = el('div', 'c'); shadow.append(css, card); document.documentElement.append(host); }
+      const css = el('style', '', `.c{pointer-events:auto;box-sizing:border-box;margin:0 auto calc(12px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:440px;color:#f5f3ef;font:16px/1.4 -apple-system,system-ui,sans-serif;background:linear-gradient(155deg,#ffffff2b,#ffffff10 42%,#ffffff1a),#141416e6;-webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);border-radius:28px;padding:15px 16px 16px;box-shadow:inset 0 1px .5px #ffffff66,inset 0 -1px .5px #ffffff26,0 12px 40px #0009;animation:up .42s cubic-bezier(.3,1.2,.4,1)}@keyframes up{from{transform:translate3d(0,120%,0)}}.t{display:flex;align-items:center;gap:10px;font-weight:650}.t b{flex:1;font-weight:650}p{margin:4px 0 0;color:#cfccc6;font-size:15px}.v{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:2px}.r{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}button{font:600 15px/1 -apple-system,system-ui;color:#fff;border:0;border-radius:22px;min-height:44px;padding:0 15px;background:#ffffff1f}.t .x{flex:none;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;font:22px/1 system-ui}.p{flex:1 0 100%;min-height:50px;border-radius:25px;font-size:16px;background:linear-gradient(#fff,#e6e3dc);color:#000}@media (prefers-reduced-motion:reduce){.c{animation:none}}`); card = el('div', 'c'); shadow.append(css, card); document.documentElement.append(host); }
     const head = (t) => { const d = el('div', 't'); d.append(el('b', '', t), Object.assign(el('button', 'x', '×', async () => { await GM.deleteValue('job'); clearInterval(tick); card.remove(); }), { ariaLabel: 'Stop' })); return d; }, row = el('div', 'r');
     const chips = () => { for (const [r, v] of [['Number', job.n], ['PIN', job.p], ['Month', mm], ['Year', yy]]) if (v) { const b = el('button', '', r, () => { put(v, b, r + ' copied'); setTimeout(() => b.textContent = r, 1600); }); row.append(b); } };
-    if (s.st === 'found') { const b = el('button', 'p', 'Copy it for Stash', async () => { await put(`stash-balance:${job.id}:${s.v}`, b, 'Copied. Go back to Stash'); await GM.deleteValue('job'); }); row.append(b); card.replaceChildren(head(`${job.name} balance`), el('div', 'v', dollars(s.v)), el('p', '', 'Check that this matches the page.'), row); }
+    if (s.st === 'found') {
+      const note = el('p', '', job.push ? 'Sending it to Stash…' : 'Check that this matches the page.'), copy = el('button', job.push ? '' : 'p', 'Copy it for Stash', async () => { if (await put(`stash-balance:${job.id}:${s.v}`, copy, 'Copied')) { note.textContent = 'Now tap Stash at the very top left of the screen, then Paste the balance.'; GM.deleteValue('job'); } else note.textContent = `Go back to Stash and type ${dollars(s.v)}.`; }); row.append(copy);
+      if (job.push) { const show = ok => { note.textContent = ok ? 'Tap the Stash banner at the top to save it.' : "The banner didn't go through. Copy it instead."; if (!ok) copy.className = 'p'; }; if (sent?.v === s.v) sent.p.then(show); else { sent = { v: s.v, p: sendHome(s.v) }; sent.p.then(show); } row.append(el('button', '', 'Send the banner again', () => { note.textContent = 'Sending it to Stash…'; sent = { v: s.v, p: sendHome(s.v) }; sent.p.then(show); })); }
+      card.replaceChildren(head(`${job.name} balance`), el('div', 'v', dollars(s.v)), note, row);
+    }
     else if (s.st === 'filled') { const again = el('button', '', 'Fill again', () => s.from ? s.from.postMessage({ stashAgain: 1 }, '*') : fill(true)); const no = s.lack.filter(r => !valueFor(r, {})); chips(); row.append(again); card.replaceChildren(head(s.got.length ? `Filled in the ${list(s.got.map(r => NAMES[r]))}` : 'Found the form'), el('p', '', no.length ? `Stash doesn't have a ${list(no.map(r => NAMES[r]))} for this card. Type it in, then check the balance.` : 'Do the "not a robot" step if there is one, then check the balance. I\'ll pick up the amount.'), row); }
-    else { chips(); card.replaceChildren(head(`Checking your ${job.name} card`), el('p', '', s.late ? "I can't see the boxes yet. If there's a Check Balance button, tap it and I'll fill them in. You can also tap to copy." : 'Looking for the boxes to fill in…'), row); }
+    else { const go = [...document.querySelectorAll('a[href],button')].find(b => b.getClientRects().length && /check.{0,20}balance|balance.{0,12}(check|inquiry|lookup)|card balance/i.test(b.innerText || '') && (b.innerText || '').length < 60); if (go) row.append(el('button', 'p', 'Take me to the balance form', () => { go.removeAttribute('target'); go.click(); })); chips(); card.replaceChildren(head(`Checking your ${job.name} card`), el('p', '', s.late ? "I can't see the boxes yet. If there's a Check Balance button, tap it and I'll fill them in. You can also tap to copy." : 'Looking for the boxes to fill in…'), row); }
   }
 
   if (top_) draw(state);

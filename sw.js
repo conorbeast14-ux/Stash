@@ -1,6 +1,6 @@
 /* Keeps a copy of the app on the phone so it opens with no signal.
    App files: newest version when online, saved copy when offline. Big files that never change: saved copy first. */
-const CACHE = 'stash-v8', LOGOS = 'logos-1', READER = 'ai-1';
+const CACHE = 'stash-v9', LOGOS = 'logos-1', READER = 'ai-1';
 const FILES = ['./', 'index.html', 'app.js', 'brands.js', 'motion.js', 'glass.js', 'snap.js', 'smart.js', 'reader.js', 'ort.mjs', 'zxing.js', 'font.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 const FIXED = /(zxing\.js|font\.woff2|icon-\d+\.png)$/;
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -23,3 +23,14 @@ self.addEventListener('fetch', e => {
     return Promise.race([net.catch(() => hit), new Promise(r => setTimeout(() => r(hit), 2500))]);
   })());
 });
+
+/* A balance coming home from Safari. It is unlocked here, kept for Stash to pick up, and shown as a banner that opens Stash. */
+const mail = () => new Promise((ok, no) => { const r = indexedDB.open('stash-mail', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let d = {}; try { d = e.data.json(); } catch { /* unreadable */ }
+  const good = Number.isInteger(d.v) && typeof d.id === 'string';
+  if (good) try { const db = await mail(); await new Promise((ok, no) => { const t = db.transaction('m', 'readwrite'); t.objectStore('m').put({ id: d.id, v: d.v, t: Date.now() }, 'answer'); t.oncomplete = ok; t.onerror = no; }); db.close(); } catch { /* the banner still opens Stash */ }
+  for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage('mail');
+  await self.registration.showNotification(good ? `${String(d.name || 'Your card').slice(0, 40)}: $${(d.v / 100).toFixed(2)}` : 'Stash', { body: good ? 'Tap to save it' : 'Tap to open', tag: 'stash-balance', icon: 'icon-180.png' });
+})()));
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => { const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find(c => new URL(c.url).pathname.startsWith(new URL('./', self.location).pathname)); if (c) { c.postMessage('mail'); return c.focus(); } return self.clients.openWindow('./'); })()); });
