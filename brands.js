@@ -210,12 +210,27 @@ const BALANCE = {
   'Sephora': 'https://www.sephora.com/beauty/giftcards', 'Zara': 'https://www.zara.com/us/en/z-zara-card/balance', 'Pottery Barn': 'https://www.potterybarn.com/customer-service/gift-services/svc-balance.html', 'GameStop': 'https://wbiprod.storedvalue.com/wbir/clients/gamestop', 'AMC Theatres': 'https://www.amctheatres.com/gift-cards/check-balance', 'Disney': 'https://www.disneygiftcard.com/checkbalance',
   'Stop & Shop': 'https://stopandshop.cashstar.com/recipient-experience/balance/', "Chili's": 'https://chilis.wgiftcard.com/rbc/chilis_resp',
   'Starbucks': 'https://www.starbucks.com/gift', "Dunkin'": 'https://www.dunkindonuts.com/gift-card/', 'Panera Bread': 'https://www.panerabread.com/en-us/gift-cards/balance.html', "McDonald's": 'https://merchant.wgiftcard.com/rbc/mcdonalds', 'Olive Garden': 'https://darden.gift.solutions/', 'LongHorn Steakhouse': 'https://darden.gift.solutions/', 'Texas Roadhouse': 'https://www.texasroadhouse.com/gift-cards',
-  'Mastercard Gift Card': 'https://balance.mastercardgiftcard.com/', 'American Express Gift Card': 'https://balance.amexgiftcard.com/'
+  'Mastercard Gift Card': 'https://balance.mastercardgiftcard.com/', 'American Express Gift Card': 'https://balance.amexgiftcard.com/',
+  "Amazon": "https://www.amazon.com/gc/balance", "Apple": "https://secure.store.apple.com/shop/giftcard/balance", "Chipotle": "https://www.chipotle.com/gift-cards", "Chick-fil-A": "https://cfa.gift.solutions/balance",
+  "Five Guys": "https://wbiprod.storedvalue.com/wbir/clients/fiveguys", "Jersey Mike's Subs": "https://www.jerseymikes.com/gift-cards/get-balance", "Domino's": "https://wbiprod.storedvalue.com/wbir/clients/dominos", "Papa John's": "https://wbiprod.storedvalue.com/wbir/clients/papajohns",
+  "Pizza Hut": "https://pizzahut.gift.solutions/", "Burger King": "https://merchant.wgiftcard.com/rbc/burgerking/", "Buffalo Wild Wings": "https://buffalowildwings.gift.solutions/balance", "Arby's": "https://arbys.gift.solutions/balance",
+  "The Cheesecake Factory": "https://thecheesecakefactory.cashstar.com/recipient-experience/balance/", "Outback Steakhouse": "https://wbiprod.storedvalue.com/wbir/clients/outback", "Carrabba's": "https://wbiprod.storedvalue.com/wbir/clients/carrabbas", "Applebee's": "https://wbiprod.storedvalue.com/wbir/clients/applebees",
+  "IHOP": "https://wbiprod.storedvalue.com/wbir/clients/ihop", "Red Lobster": "https://merchant.wgiftcard.com/rbc/redlobsterus_resp", "Panda Express": "https://wbiprod.storedvalue.com/wbir/clients/panda", "Cracker Barrel": "https://www.giftcardorder.net/crackerbarrel/mini.asp",
+  "Peet's Coffee": "https://www.peets.com/pages/gift-cards", "Ace Hardware": "https://acehardware.gift.solutions/balance", "IKEA": "https://www.ikea.com/us/en/customer-service/gift-cards-pub3d1efe50/", "Crate & Barrel": "https://www.crateandbarrel.com/gift-cards",
+  "Williams-Sonoma": "https://www.williams-sonoma.com/customer-service/gift-services/svc-balance.html", "Michaels": "https://merchant.sgiftcard.com/chrome/michaels", "Staples": "https://www.staples.com/giftcards", "PetSmart": "https://petsmart.gift.solutions/balance",
+  "Barnes & Noble": "https://www.barnesandnoble.com/account/giftcard/checkbalance/", "LEGO": "https://www.lego.com/en-us/gift-cards/balance", "Total Wine": "https://totalwine.wgiftcard.com/rbc/totalwine", "PGA TOUR Superstore": "https://www.pgatoursuperstore.com/gift-cards",
+  "Topgolf": "https://topgolf.com/us/gift-cards/balance/", "Cinemark": "https://www.cinemark.com/gift-card-balance-checker/?check-balance", "Bass Pro Shops": "https://www.basspro.com/shop/en/gift-cards#balance", "Cabela's": "https://www.cabelas.com/shop/en/gift-cards#balance",
+  "Fanatics": "https://www.fanatics.com/gc", "Adidas": "https://wbiprod.storedvalue.com/wbir/clients/adidas", "Under Armour": "https://www.underarmour.com/en-us/gift-card-landing", "Lululemon": "https://shop.lululemon.com/help/orders/gift-card-balance",
+  "Columbia Sportswear": "https://www.columbia.com/giftcards/", "Old Navy": "https://oldnavy.gap.com/my-account/gift-cards-balance", "Gap": "https://www.gap.com/my-account/gift-cards-balance", "Banana Republic": "https://bananarepublic.gap.com/my-account/gift-cards-balance",
+  "H&M": "https://www2.hm.com/en_us/customer-service/gift-card/check-your-balance.html", "American Eagle": "https://www.ae.com/us/en/x/gift-cards", "Abercrombie & Fitch": "https://www.abercrombie.com/shop/us/help/giftcard-balance-check", "Urban Outfitters": "https://www.urbanoutfitters.com/gift-cards#giftcard-balance",
+  "Victoria's Secret": "https://www.victoriassecret.com/us/vs/gift-cards", "Ulta Beauty": "https://www.ulta.com/giftcards", "Bath & Body Works": "https://www.bathandbodyworks.com/giftcards", "JCPenney": "https://www.jcpenney.com/cart/giftcard",
+  "Saks Fifth Avenue": "https://www.saksfifthavenue.com/c/content/gift-cards", "Nordstrom Rack": "https://www.nordstrom.com/nordstrom-gift-cards", "Southwest Airlines": "https://www.southwest.com/flight/gift-card/check-balance.html", "Hotels.com": "https://hotels.jigsawbusinesssolutions.com/us/en-us/balance",
+  "Marriott": "https://gifts.marriott.com/"
 };
 /* Pictures of the real gift cards, from the companies that make them. They load once, then stay on the phone.
    Each row: picture, the color along its top edge, and a little zoom if the picture has a border. */
 const ART = {
-  "Uber Eats": 'g07675020681_83719 1b1a1b', "Golf Galaxy": 'https://www.dickssportinggoods.com/s/gift-cards',
+  "Uber Eats": 'g07675020681_83719 1b1a1b', "Golf Galaxy": 'tb995536 000000',
   "Target": 'g07675015835_72786 b3161c', "Stop & Shop": 'g07675050924_1015496 ffffff', "Amazon": 'tb916708 151b25',
   "Instacart": 'g07675041083_1006089 f8f1e7', "Starbucks": 'g07675026013_88080 f9faf9 1.14', "Peet's Coffee": 'g07675023445_89658 966f35',
   "Panera Bread": 'g07675037724_104323 5b6334', "Chipotle": 'g07675039084_107160 e3e3e3', "McDonald's": 'g07675058918_1032197 fefefc',

@@ -7,21 +7,21 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081 wss://broker.connectmq.com:8084; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#070b16">
 <style>
-@font-face{font-family:Read;src:url(serif.woff2) format("woff2");font-weight:300}
+@font-face{font-family:Geist;src:url(geist.woff2) format("woff2");font-weight:100 900}
 :root{color-scheme:dark}*{box-sizing:border-box}
-body{margin:0;min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;padding:32px 28px;color:#fff;font:17px/1.45 -apple-system,system-ui,sans-serif;background:linear-gradient(#0a181859,#0a18184d),url(scene-valley.webp) 50% 0/cover fixed,#0f1c1b}
-img{width:80px;height:80px;margin-bottom:22px}h1{font:300 36px/1.1 Read,ui-serif,Georgia,serif;margin:0 0 10px;text-wrap:balance}p{margin:0;color:#fff;max-width:32ch;text-wrap:balance}
-a{display:none;margin-top:26px;min-height:54px;align-items:center;justify-content:center;width:100%;max-width:340px;border-radius:27px;background:linear-gradient(#fff,#f1f5f0);color:#000;font-weight:650;text-decoration:none}a.on{display:flex}
+body{margin:0;min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;padding:32px 28px;color:#fff;font:17px/1.45 Geist,-apple-system,system-ui,sans-serif;background:radial-gradient(130% 420px at 78% -90px,#1c387f9e,#13265a45 46%,transparent 76%),linear-gradient(#0a1124,#070b16 46%,#05080f) fixed,#070b16}
+img{width:80px;height:80px;margin-bottom:22px}h1{font-size:30px;font-weight:620;line-height:1.12;letter-spacing:-.035em;margin:0 0 10px;text-wrap:balance}p{margin:0;color:#c3cfea;max-width:32ch;text-wrap:balance}
+a{display:none;margin-top:26px;min-height:54px;align-items:center;justify-content:center;width:100%;max-width:340px;border-radius:27px;background:linear-gradient(#fff,#eef3ff);color:#000;font-weight:650;text-decoration:none}a.on{display:flex}
 .bar{width:150px;height:4px;border-radius:2px;background:#ffffff26;overflow:hidden;margin-top:26px}.bar i{display:block;height:100%;width:40%;border-radius:2px;background:#fff;animation:go 1.1s ease-in-out infinite alternate}@keyframes go{from{transform:translateX(-20%)}to{transform:translateX(170%)}}.still .bar{display:none}
 button{font:inherit}ol{display:none;list-style:none;margin:22px 0 0;padding:0;width:100%;max-width:340px;text-align:left}ol.on{display:grid;gap:12px}li{display:flex;gap:12px;color:#fff;font-size:16px;line-height:1.4}li i{flex:none;font:650 14px/26px system-ui;width:26px;height:26px;border-radius:50%;background:#ffffff24;text-align:center}
-.plain{display:none;background:none;border:0;color:#fff;margin-top:14px;min-height:44px;padding:0 18px;text-decoration:none;align-items:center}.plain.on{display:flex}.big{font-size:74px;line-height:1;letter-spacing:-.03em;margin:6px 0 10px}.tick{width:74px;height:74px;border-radius:50%;margin-bottom:20px;background:#cfeeb4;display:none;place-items:center;animation:pop .45s cubic-bezier(.3,1.4,.5,1)}@keyframes pop{from{transform:scale(.3);opacity:0}}.done .tick{display:grid}.done img{display:none}@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.plain{display:none;background:none;border:0;color:#fff;margin-top:14px;min-height:44px;padding:0 18px;text-decoration:none;align-items:center}.plain.on{display:flex}.big{font-size:74px;line-height:1;letter-spacing:-.055em;margin:6px 0 10px}.tick{width:74px;height:74px;border-radius:50%;margin-bottom:20px;background:#a8ccff;display:none;place-items:center;animation:pop .45s cubic-bezier(.3,1.4,.5,1)}@keyframes pop{from{transform:scale(.3);opacity:0}}.done .tick{display:grid}.done img{display:none}@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
-<img src="mark.png" alt="">
-<div class="tick"><svg width="40" height="40" viewBox="0 0 26 26" aria-hidden="true"><path d="M7.500 13.500l4 4 7.500-8.500" fill="none" stroke="#14230f" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<img src="stack.png" alt="">
+<div class="tick"><svg width="40" height="40" viewBox="0 0 26 26" aria-hidden="true"><path d="M7.500 13.500l4 4 7.500-8.500" fill="none" stroke="#081226" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <h1 id="h">One second</h1><p id="p" role="status">Taking you to the store's balance page.</p><div class="bar"><i></i></div>
 <ol id="ol"></ol><a id="a" rel="noreferrer"></a><a id="b" class="plain" rel="noreferrer"></a>
 <script src="post.js"></script>
@@ -31,7 +31,13 @@ const q = new URLSearchParams(location.hash.slice(1)), $ = i => document.getElem
 let url = ''; try { const u = new URL(q.get('u')); if (u.protocol === 'https:') url = u.href; } catch { /* none given */ }
 const say = (h, p) => { $('h').textContent = h; $('p').textContent = p; }, still = () => document.body.classList.add('still'), wipe = () => history.replaceState(null, '', location.pathname);
 const link = (id, text, href, on) => { const a = $(id); a.textContent = text; a.href = href || '#'; a.onclick = on ? e => { e.preventDefault(); on(); } : null; a.classList.add('on'); };
-const store = () => url && !pair && link('b', 'Skip autofill, open the store page', url);
+/* The jump to the store. iPhone gives a link to an app (Google, Amazon, Target) when the page it came from is allowed to open apps, and this page is,
+   because Stash opened it. A sealed frame never has that permission, so when the frame makes the jump, the store always opens right here in Safari. */
+function hop(to) {
+  const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts allow-top-navigation'); f.style.display = 'none'; f.srcdoc = `<script>top.location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')})<\/script>`; document.body.append(f);
+  setTimeout(() => { still(); say('Taking a while', "The store's page is slow to open."); link('a', 'Try again', '#g=1&u=' + encodeURIComponent(to)); }, 12000);
+}
+const store = () => url && !pair && link('b', 'Skip autofill, open the store page', '#g=1&u=' + encodeURIComponent(url));
 const SAY = { go: ['Here we go', "Taking you to the store's balance page."], old: ['That link has expired', 'Go back to Stash and start the check again.'], unpaired: ['One step left', 'Go back to Stash, open Settings, then Autofill, and tap Connect.'], error: ["Couldn't connect", 'Make sure Userscripts is set to Allow on all websites, then try again from Stash.'], paired: ['Autofill is ready', 'Go back to Stash. It already knows.'] };
 /* The helper is missing or out of date. This page waits, and carries on by itself once you come back from installing it. */
 function install(old) {
@@ -48,6 +54,7 @@ async function bringHome() {
   say("Couldn't send it", `Check your connection and try again. Or go back to Stash, tap Type it, and enter ${amt || 'the amount'}.`); link('a', 'Try again', '', () => location.reload());
 }
 if (q.has('r')) bringHome();
+else if (q.has('g') && url) { say(...SAY.go); wipe(); hop(url); }
 else if (!pair && !q.has('c')) { still(); say(...SAY.old); }
 else {
   if (pair) say('Connecting', 'Looking for the Stash helper in Safari.');
@@ -55,7 +62,7 @@ else {
   const code = Promise.all(['post.js', 'fill.js'].map(f => fetch(f, { cache: 'no-store' }).then(r => { if (!r.ok) throw 0; return r.text(); }))).then(t => { const s = document.createElement('script'); s.type = 'text/plain'; s.id = 'core'; s.textContent = t.join('\n'); document.body.append(s); return true; }, () => false);
   let n = 0; const t = setInterval(async () => {
     const v = +(root.dataset.stashv || 0), k = v >= NEED && root.dataset.stash; n++;
-    if (k) { clearInterval(t); say(...SAY[k]); if (k === 'go') return; still(); wipe(); if (k === 'paired') document.body.classList.add('done'); else store(); }
+    if (k) { clearInterval(t); say(...SAY[k]); if (k === 'go') return hop(root.dataset.to); still(); wipe(); if (k === 'paired') document.body.classList.add('done'); else store(); }
     else if (v < NEED && n > 18) { clearInterval(t); install(v > 0 || !pair && q.has('o')); }
     else if (n > 120 || n > 40 && !(await Promise.race([code, true]))) { clearInterval(t); still(); say('No connection', 'Check your signal, then try again.'); link('a', 'Try again', '', () => location.reload()); store(); }
   }, 100);

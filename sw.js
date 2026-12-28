@@ -1,8 +1,8 @@
 /* Keeps a copy of the app on the phone so it opens with no signal.
    App files: newest version when online, saved copy when offline. Big files that never change: saved copy first. */
-const CACHE = 'stash-v11', LOGOS = 'logos-1', READER = 'ai-1';
-const FILES = ['./', 'index.html', 'app.js', 'brands.js', 'motion.js', 'glass.js', 'snap.js', 'post.js', 'smart.js', 'reader.js', 'ort.mjs', 'zxing.js', 'font.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'mark.png', 'serif.woff2', 'serif-i.woff2', 'scene-valley.webp', 'scene-meadow.webp', 'scene-dusk.webp'];
-const FIXED = /(zxing\.js|font\.woff2|serif(-i)?\.woff2|scene-\w+\.webp|mark\.png|icon-\d+\.png)$/;
+const CACHE = 'stash-v12', LOGOS = 'logos-1', READER = 'ai-1';
+const FILES = ['./', 'index.html', 'app.js', 'brands.js', 'motion.js', 'glass.js', 'snap.js', 'post.js', 'smart.js', 'reader.js', 'ort.mjs', 'zxing.js', 'geist.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'stack.png'];
+const FIXED = /(zxing\.js|geist\.woff2|stack\.png|icon-\d+\.png)$/;
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('stash-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
