@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Practice store</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:34px 22px 240px;font:17px/1.45 -apple-system,system-ui,sans-serif;color:#16181d;background:#eef3ef}
+main{max-width:430px;margin:0 auto}h1{font-size:28px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}p{margin:0 0 20px;color:#555b66}form{background:#fff;border-radius:20px;padding:20px;box-shadow:0 1px 2px #0002}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:14px}input{display:block;width:100%;margin-top:6px;font:inherit;min-height:50px;border:1px solid #c9ced8;border-radius:12px;padding:0 14px;background:#fff;color:inherit}
+button{font:inherit;font-weight:650;width:100%;min-height:52px;border:0;border-radius:26px;background:#1c3431;color:#fff}#out{font-size:19px;font-weight:600;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>Practice store</h1><p>This isn't a real store. Watch the boxes fill in, then tap the button.</p>
+<form id="f"><label>Gift card number<input name="giftCardNumber" inputmode="numeric" autocomplete="off"></label><label>PIN<input name="giftCardPin" inputmode="numeric" autocomplete="off"></label><button>Check balance</button></form>
+<div id="out" role="status"></div>
+</main>
+<script>
+document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); const n = e.target.giftCardNumber.value; document.getElementById('out').textContent = n ? 'Checking…' : 'Enter a card number first.'; if (n) setTimeout(() => { document.getElementById('out').textContent = 'Your gift card balance is $12.34'; }, 700); });
+</script>
+</body>
+</html>

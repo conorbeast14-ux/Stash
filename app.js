@@ -2,7 +2,7 @@
 /* Stash: a private gift card wallet. No server, no accounts, no tracking.
    Everything is encrypted on this device before it is saved. */
 
-const VERSION = '2.2.0';
+const VERSION = '2.4.0';
 const DEMO_ONLY = document.documentElement.hasAttribute('data-demo');
 
 /* ---------- small helpers ---------- */
@@ -221,7 +221,23 @@ function foil(seed, ink) {
   const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`; foils.set(k, url); return url;
 }
 const tail = c => { const n = c.number || c.code?.text || ''; return n.length > 4 ? '•••• ' + n.slice(-4) : ''; };
-function face(c, { back, near } = {}) {
+/* The picture on a card: the store's real gift card, your own photo of it, or the plain design. */
+const badArt = new Set();
+function artOf(c) {
+  if (c.look === 'plain' || !V) return null; if (c.look === 'mine' && c.front) return { id: c.front, tone: c.tone || '#1b1b1f', zoom: 1 };
+  const row = V.settings.logos !== false && !DEMO_ONLY && ART[brandOf(c)?.name]; if (!row) return null; const [k, t, z] = row.split(' '); return badArt.has(k) ? null : { k, url: artUrl(k), tone: '#' + t, zoom: +z || 1.012 };
+}
+function dressed(e, c, a) {
+  const show = (src, ready) => { const i = h('img', { class: 'art', src, alt: '', draggable: 'false', decoding: ready ? 'sync' : 'async', referrerpolicy: 'no-referrer', style: { scale: String(a.zoom) } }); e.prepend(i); if (!ready) glide(i, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.soft }); };
+  if (a.id) { const u = ownPics.get(a.id); if (u) show(u, true); else Photos.url(a.id).then(u => { if (u) { ownPics.set(a.id, u); show(u); } }); return; }
+  const p = loadPic(a.url); if (p.done && p.w) return show(a.url, true);
+  p.wait.then(p => { if (p.w) return p.img.decode().catch(() => {}).then(() => show(a.url)); badArt.add(a.k); const plain = face(c, e._opts); if (e.isConnected) e.replaceWith(plain); }); /* no signal yet: the plain design stands in */
+}
+function face(c, { back, near, bare } = {}) {
+  const art = !back && artOf(c); if (art) {
+    const light = lum(art.tone) > .3, e = h('div', { class: 'card pic', style: { '--a': art.tone, '--a0': art.tone + '00', '--ci': light ? '#111111' : '#ffffff' } }, h('div', { class: 'gloss' })), n = near && V.settings.sort === 'smart' && nearest(c), tag = n ? (n.m < 160 ? "You're here" : miles(n.m) + ' away') : c.expiry && daysTo(c.expiry) <= 60 ? 'Exp ' + shortDate(fromYmd(c.expiry)) : '';
+    e._opts = { back, near, bare }; e.append(h('div', { class: 'cap', style: bare ? { opacity: 0 } : null }, h('div', { class: 'r t' }, logoTile(c), h('b', null, c.name || 'Store name'), h('span', { class: 'num' }, c.fav && ic('star'), V.settings.hide ? '••••' : amtOf(c)))), tag && h('span', { class: 'tag' }, tag)); dressed(e, c, art); return e;
+  }
   const light = lum(c.color) > .42, ink = light ? '#111111' : '#ffffff';
   const e = h('div', { class: 'card' + (back ? ' rear' : ''), style: { '--c0': c.color, '--c1': mix(c.color, '#ffffff', light ? .3 : .2), '--c2': mix(c.color, '#000000', light ? .22 : .5), '--ci': ink } },
     h('div', { class: 'foil', style: { backgroundImage: foil(c.foil || c.name, ink) } }), h('div', { class: 'gloss' }));
@@ -336,6 +352,10 @@ async function selfCheck(code) {
     return (await readCodes(g.getImageData(0, 0, cv.width, cv.height))).some(c => c.text === code.text);
   } catch { return false; }
 }
+/* The color along the top of your own photo, so the name can sit on it cleanly. */
+async function topTone(url) {
+  try { const i = new Image(); i.src = url; await i.decode(); const c = document.createElement('canvas'); c.width = 12; c.height = 4; const x = c.getContext('2d'); x.drawImage(i, 0, 0, i.naturalWidth, i.naturalHeight * .28, 0, 0, 12, 4); const p = x.getImageData(0, 0, 12, 4).data, m = [0, 1, 2].map(k => { let s = 0; for (let j = k; j < p.length; j += 4) s += p[j]; return Math.round(s / (p.length / 4)); }); return '#' + m.map(v => v.toString(16).padStart(2, '0')).join(''); } catch { return '#1b1b1f'; }
+}
 async function toCanvas(file, max) {
   const url = URL.createObjectURL(file);
   try {
@@ -376,7 +396,7 @@ const Photos = {
 };
 
 /* ---------- balances ---------- */
-function applyTx(c, type, amt, note = '') {
+function applyTx(c, type, amt, note = '', quiet) {
   const before = clone(c), bal = type === 'spend' ? c.balance - amt : type === 'add' ? c.balance + amt : amt;
   c.tx.unshift({ id: uid(), t: Date.now(), type, amt: type === 'set' ? amt - c.balance : amt, bal, note }); c.balance = bal;
   if (type === 'spend') c.lastUsed = Date.now();
@@ -385,7 +405,7 @@ function applyTx(c, type, amt, note = '') {
   if (V.pending?.id === c.id) V.pending = null; if (V.checking?.id === c.id) V.checking = null;
   changed(); redraw();
   const msg = type === 'spend' ? (bal ? `${money(bal)} left on ${c.name}` : `${c.name} is used up. Nice.`) : `${c.name} is now ${money(bal)}`;
-  toast(msg, 'Undo', () => { const i = V.cards.findIndex(x => x.id === c.id); if (i >= 0) { V.cards[i] = before; changed(); redraw(); } });
+  const undo = () => { const i = V?.cards.findIndex(x => x.id === c.id) ?? -1; if (i >= 0) { V.cards[i] = before; changed(); redraw(); } }; if (!quiet) toast(msg, 'Undo', undo); return undo;
 }
 /* ---------- checking a balance ---------- */
 /* Only the store knows the live number, and nearly every store's page has a "not a robot" step, so no app can ask in the background.
@@ -401,10 +421,32 @@ function openSafari(url) {
   setTimeout(() => { document.removeEventListener('visibilitychange', gone); if (!left && document.visibilityState === 'visible') toast("Safari didn't open", 'Open it here', () => window.open(url, '_blank', 'noopener')); }, 1800);
 }
 const b64u = u => b64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), unb64u = t => unb64(t.replace(/-/g, '+').replace(/_/g, '/'));
-const helperPage = () => new URL('check.html', location.href).href.replace(/[?#].*$/, '');
-const HELPER = 2; /* the newest version of helper.user.js */
-/* A banner is the only thing iPhone lets bring you back into a Home Screen app. This makes an address only this phone knows,
-   so the helper in Safari can send the balance to it through Apple, locked so only Stash can read it. */
+const helperPage = () => new URL('check.html', location.href).href.replace(/[?#].*$/, '') + '?' + Date.now().toString(36); /* a new address each time, so Safari never just shows the last one */
+const HELPER = 3; /* the version of helper.user.js that keeps itself up to date */
+/* The way home. Every check gets its own one-time mailbox (see post.js). The helper leaves the balance there, locked, and Stash collects it
+   the moment you're back. The banner below is a bonus on top: it's the only thing iPhone lets reopen a Home Screen app. */
+const newBox = id => { const b = [...rnd(16)].map(x => x.toString(16).padStart(2, '0')).join(''); V.boxes = [...(V.boxes || []).filter(x => x.id !== id && Date.now() - x.t < DAY / 2), { b, id, t: Date.now() }].slice(-4); return b; };
+let stopWatch = null, watched = '';
+function collect() {
+  const up = V && !demo && V.fill && document.visibilityState === 'visible' && !locking, list = up ? (V.boxes || []).filter(x => Date.now() - x.t < DAY / 2) : [], sig = list.map(x => x.b).join();
+  if (sig === watched) return; stopWatch?.(); stopWatch = null; watched = sig; if (sig) stopWatch = Post.watch(list.map(x => x.b), openLetter);
+}
+async function openLetter(b, text) {
+  if (!V?.fill || !V.boxes?.some(x => x.b === b)) return; let o;
+  try { const raw = unb64u(text), k = await crypto.subtle.importKey('raw', unb64u(V.fill.key), 'AES-GCM', false, ['decrypt']); o = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, k, raw.slice(12)))); } catch { return; } /* not from your helper */
+  if (o.b === b) arrived(o);
+}
+/* A balance is home. Each mailbox counts once, so the banner and the mailbox can both arrive without it being saved twice. */
+const opened = new Set(), clearBox = b => { if (!V) return; V.boxes = (V.boxes || []).filter(x => x.b !== b); save().then(() => { collect(); Post.empty(b); }); };
+async function arrived(o) {
+  const at = V?.boxes?.find(x => x.b === o.b); if (!at || opened.has(o.b)) return; opened.add(o.b); while (flying) await new Promise(r => setTimeout(r, 120));
+  if (!V) return opened.delete(o.b); /* it locked in the meantime: the letter is still there for next time */
+  const setup = msg => { clearBox(o.b); const l = layers.find(l => l.setup); l ? l.draw() : toast(msg); };
+  if (o.ok) { V.fill.on = true; V.fill.hv = o.ok; V.fill.step = 4; return setup('Autofill is connected'); }
+  V.fill.hv = HELPER; if (at.id === 'practice') { V.fill.tested = Date.now(); return setup('The practice run worked'); }
+  const k = cardBy(o.id); if (!k || at.id !== o.id || !Number.isInteger(o.v)) return clearBox(o.b); if (answerTo) answerTo(k, o.v, true, o.b); else balanceSheet(k, true, o.v, o.b);
+}
+/* The banner's address: one only this phone knows. The balance goes to it through Apple, locked so only Stash can read it. */
 async function banner(ask) {
   if (!('PushManager' in window) || !('Notification' in window) || !navigator.serviceWorker) return null;
   if (Notification.permission !== 'granted' && (!ask || await Notification.requestPermission() !== 'granted')) return null;
@@ -415,21 +457,24 @@ async function banner(ask) {
 /* looked up when the balance sheet opens, so tapping the button never has to wait for it */
 let addressP = null; const homeAddress = () => addressP ||= banner().catch(e => { console.warn(e); return null; }).then(a => { if (!a) addressP = null; return a; });
 /* The card travels to Safari locked with a key only this phone's helper has, and it stops working after 10 minutes. */
-async function handOff(c, url) {
+async function handOff(c, url, box = newBox(c.id)) {
   const push = V.fill.push ? await Promise.race([homeAddress(), new Promise(r => setTimeout(r, 500, null))]) : null;
   const site = hostOf(c.site) || brandOf(c)?.site || '', hosts = [...new Set([baseOf(url), site && baseOf('https://' + site)])].filter(x => x && x !== 'google.com');
-  const k = await crypto.subtle.importKey('raw', unb64u(V.fill.key), 'AES-GCM', false, ['encrypt']), x = await seal(k, te.encode(JSON.stringify({ id: c.id, name: c.name, n: c.number || '', p: c.pin || '', m: c.expiry ? c.expiry.slice(5, 7) : '', y: c.expiry ? c.expiry.slice(2, 4) : '', url, hosts, push, t: Date.now() }))), all = new Uint8Array(12 + x.ct.length); all.set(x.iv); all.set(x.ct, 12);
-  return `${helperPage()}#u=${encodeURIComponent(url)}&d=${b64u(all)}`;
+  const k = await crypto.subtle.importKey('raw', unb64u(V.fill.key), 'AES-GCM', false, ['encrypt']), x = await seal(k, te.encode(JSON.stringify({ id: c.id, name: c.name, n: c.number || '', p: c.pin || '', m: c.expiry ? c.expiry.slice(5, 7) : '', y: c.expiry ? c.expiry.slice(2, 4) : '', url, hosts, push, box, t: Date.now() }))), all = new Uint8Array(12 + x.ct.length); all.set(x.iv); all.set(x.ct, 12);
+  save(); return `${helperPage()}#o=1&u=${encodeURIComponent(url)}&c=${b64u(all)}`;
 }
 /* Picks up a balance the banner brought back. */
 const mailbox = fn => new Promise((ok, no) => { const r = indexedDB.open('stash-mail', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onerror = () => no(r.error); r.onsuccess = () => { const db = r.result, t = db.transaction('m', 'readwrite'), q = fn(t.objectStore('m')); t.oncomplete = () => { db.close(); ok(q?.result); }; t.onerror = () => no(t.error); }; });
 let answerTo = null, mailBusy = false;
 async function checkMail() {
   if (!V || demo || mailBusy || document.visibilityState !== 'visible' || !lockEl.classList.contains('hide') && !lockEl.inert) return; mailBusy = true;
-  try { const a = await mailbox(s => s.get('answer')); if (!a || !V) return; const k = cardBy(a.id); await mailbox(s => s.delete('answer')); if (!k || Date.now() - a.t > DAY) return; navigator.serviceWorker?.ready.then(r => r.getNotifications?.({ tag: 'stash-balance' })).then(n => n?.forEach(x => x.close())).catch(() => {}); if (answerTo) answerTo(k, a.v); else balanceSheet(k, true, a.v); } catch (e) { console.warn(e); } finally { mailBusy = false; }
+  try { const a = await mailbox(s => s.get('answer')); if (!a || !V) return; await mailbox(s => s.delete('answer')); navigator.serviceWorker?.ready.then(r => r.getNotifications?.({ tag: 'stash-balance' })).then(n => n?.forEach(x => x.close())).catch(() => {}); arrived(a); } catch (e) { console.warn(e); } finally { mailBusy = false; }
 }
 navigator.serviceWorker?.addEventListener('message', e => e.data === 'mail' && checkMail());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') for (const t of [60, 700, 2000]) setTimeout(checkMail, t); });
+document.addEventListener('visibilitychange', () => { collect(); if (document.visibilityState === 'visible') { for (const t of [60, 700, 2000]) setTimeout(checkMail, t); back_at = Date.now(); waitTick(); } });
+/* While you wait: a quiet line that says what's happening, and what to do if nothing comes. */
+let back_at = 0; const waitTick = () => { for (const e of document.querySelectorAll('.waiting')) { const late = Date.now() - Math.max(back_at, +e.dataset.t) > 9000; if (e.classList.contains('late') !== late) { e.classList.toggle('late', late); e.lastChild.textContent = late ? 'Nothing yet. If the store shows a balance, tap Type it.' : 'Looking for your balance'; } } };
+setInterval(() => { if (V && document.visibilityState === 'visible') { collect(); if (V.boxes?.length) waitTick(); } }, 1500);
 /* Everything a balance page might ask for, one tap each. */
 function copyTiles(c, first_) {
   const list = [['Card number', c.number, spaced(c.number || ''), 1], [bankCard(c.number) ? 'Code' : 'PIN', c.pin, c.pin], ['Month', c.expiry && c.expiry.slice(5, 7), c.expiry && c.expiry.slice(5, 7)], ['Year', c.expiry && c.expiry.slice(2, 4), c.expiry && c.expiry.slice(2, 4)]].filter(x => x[1]); if (!list.length) return null;
@@ -437,25 +482,32 @@ function copyTiles(c, first_) {
   if (first_ && all.length > 1 && c.number) { all[0].classList.add('did'); $('small', all[0]).textContent = 'Card number, copied'; all[1].classList.add('next'); } else all[0].classList.add('next'); return h('div', { class: 'tiles' }, all);
 }
 const VISA_PAGES = [['balance.vanillagift.com', 'https://balance.vanillagift.com/'], ['giftcardmall.com/mygift', 'https://www.giftcardmall.com/mygift'], ['mycardwallet.com', 'https://www.mycardwallet.com/']];
-function balanceSheet(c, away, got) {
+function balanceSheet(c, away, got, gotBox) {
   if (V.fill?.push) homeAddress();
   const mine = () => cardBy(c.id) || c, back_ = away; let filling = false;
   sheet((l, box) => {
-    const on = V.fill?.on && c.number, old = on && (V.fill.hv || 1) < HELPER, back = on && !old && V.fill.push, oops = h('p', { class: 'oops', role: 'alert' }), url = balanceUrl(c), look = url || outSearch(c), visa = !url && !!c.cats?.includes('anywhere') && !c.site;
+    const on = V.fill?.on && c.number, back = on && V.fill.push, oops = h('p', { class: 'oops', role: 'alert' }), url = balanceUrl(c), look = url || outSearch(c), visa = !url && !!c.cats?.includes('anywhere') && !c.site;
     const flip = () => { away = true; swapSheet(box, body()); }, enter_ = () => { l.close(); amountSheet(mine(), 'set'); };
-    const go_ = async to => { V.checking = { id: c.id, t: Date.now() }; save(); pickerOpen = Date.now(); filling = !!on; const u = to || look; oops.textContent = ''; if (filling) openSafari(await handOff(c, u)); else { if (c.number) navigator.clipboard.writeText(c.number).catch(() => {}); openSafari(u); } setTimeout(() => layers.includes(l) && !away && flip(), 700); };
-    const paste = async () => { let t = ''; oops.textContent = ''; try { t = await navigator.clipboard.readText(); } catch { oops.textContent = 'Tap the little Paste bubble when it pops up.'; return; } const m = t.match(/stash-balance:([\w-]+):(\d{1,7})/), v = m ? +m[2] : /^\s*\$?\s*\d{1,5}([.,]\d{2})?\s*$/.test(t) ? cents(t.replace(/[$\s]/g, '')) : null; if (v == null) { oops.textContent = "The balance isn't copied yet. Tap Type it and put in what the page says."; return; } const who = m ? cardBy(m[1]) || mine() : mine(); if (m) navigator.clipboard.writeText('').catch(() => {}); settle(who, v); };
-    const settle = (k, v) => { const same = !k.unsure && v === k.balance; swapSheet(box, [h('h2', null, same ? 'Your balance is right' : `${k.name} has`), h('div', { class: 'amt num' }, money(v)), h('p', { class: 'after' }, same ? 'It matches what Stash has.' : k.unsure ? "That's what the store shows" : `Stash had ${money(k.balance)}`), h('div', { class: 'btns' }, btn(same ? 'Got it' : 'Update it', () => { V.checking = null; l.close(); if (same) { k.checked = Date.now(); save(); redraw(); toast('Balance confirmed'); } else applyTx(k, 'set', v); }, 'pri'), !same && btn('Type it instead', () => { l.close(); amountSheet(k, 'set'); }, 'txt'))]); };
-    answerTo = settle; if (got != null) setTimeout(() => layers.includes(l) && settle(cardBy(c.id) || c, got), 30);
+    const go_ = async to => { V.checking = { id: c.id, t: Date.now() }; save(); pickerOpen = Date.now(); filling = !!on; const u = to || look; oops.textContent = ''; if (filling) openSafari(await handOff(c, u)); else { if (c.number) navigator.clipboard.writeText(c.number).catch(() => {}); openSafari(u); } setTimeout(() => layers.includes(l) && (away ? $('.waiting', box)?.setAttribute('data-t', Date.now()) : flip()), 700); };
+    const paste = async () => { let t = ''; oops.textContent = ''; try { t = await navigator.clipboard.readText(); } catch { oops.textContent = 'Tap the little Paste bubble when it pops up.'; return; } const m = t.match(/stash-balance:([\w-]+):(\d{1,7})/), v = m ? +m[2] : /^\s*\$?\s*\d{1,5}([.,]\d{2})?\s*$/.test(t) ? cents(t.replace(/[$\s]/g, '')) : null; if (v == null) { oops.textContent = "The balance isn't copied yet. Tap Type it and put in what the page says."; return; } const who = m ? cardBy(m[1]) || mine() : mine(); if (m) navigator.clipboard.writeText('').catch(() => {}); settle(who, v, !!m); };
+    /* A balance that came straight from the store saves itself, with Undo. One that looks too high for this card asks first. */
+    const settle = (k, v, sure, from) => {
+      const same = !k.unsure && v === k.balance, was = k.balance, unsure = k.unsure, odd = !unsure && v > Math.max(k.start || 0, was); V.checking = null; oops.textContent = '';
+      if (same) { k.checked = Date.now(); save(); redraw(); } const undo = !same && sure && !odd ? applyTx(k, 'set', v, '', true) : null; if (from) clearBox(from); /* saved first, then the mailbox is emptied */
+      swapSheet(box, [undo || same ? h('i', { class: 'okay', 'aria-hidden': 'true' }, ic('check')) : null, h('h2', { class: undo || same ? 'mid' : '' }, `${k.name} has`), h('div', { class: 'amt num' }, money(v)), h('p', { class: 'after', role: 'status' }, same ? 'Same as Stash had. All good.' : undo ? unsure ? 'Saved.' : `Saved. It was ${money(was)}.` : odd ? `That's more than the ${money(was)} Stash had. Is it right?` : unsure ? "That's what the store shows" : `Stash had ${money(was)}`),
+        h('div', { class: 'btns' }, undo || same ? btn('Done', () => l.close(), 'pri') : btn('Update it', () => { l.close(); applyTx(k, 'set', v); }, 'pri'), undo ? btn('Undo', () => { undo(); l.close(); toast('Put back'); }, 'txt') : !same && btn('Type it instead', () => { l.close(); amountSheet(k, 'set'); }, 'txt'))]);
+    };
+    answerTo = settle; if (got != null) setTimeout(() => layers.includes(l) && settle(cardBy(c.id) || c, got, true, gotBox), 30);
     const call = c.phone || (brandOf(c)?.name === 'Target' && '1-800-544-2943'), dial = call && 'tel:' + '+' + call.replace(/\D/g, '').replace(/^(\d{10})$/, '1$1') + (/^\d+$/.test(c.number || '') ? ';' + c.number + (/^\d+$/.test(c.pin || '') ? ';' + c.pin : '') : '');
-    const body = () => away ? [h('h2', null, `What's on your ${/card$/i.test(c.name) ? c.name : c.name + ' card'}?`), h('p', { class: 'dim' }, filling || on ? back ? 'When the store shows it, a Stash banner drops down. Tap it and the balance lands here.' : 'On the store page, tap "Copy it for Stash". Then paste it here.' : 'The page stays open in Safari. Tap a detail to copy it, then swipe back and paste it in.'), copyTiles(c, !on && !back_),
-      h('div', { class: 'btns' }, on ? btn('Paste the balance', paste, 'pri', 'clip') : btn('Type the balance', enter_, 'pri', 'keyb'), h('div', { class: 'row2' }, btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo'), on ? btn('Type it', enter_, '', 'keyb') : btn('Paste it', paste, '', 'clip')), btn('Open the page again', () => go_(), 'txt')), oops]
-      : [h('h2', null, `Check your ${c.name} balance`), h('p', { class: 'dim' }, on ? 'Stash opens the store page and types everything in. You do the "not a robot" step.' : 'The store page opens in Safari, and everything it asks for is right here to copy.'), copyTiles(c),
+    const body = () => away ? [h('h2', null, `What's on your ${/card$/i.test(c.name) ? c.name : c.name + ' card'}?`), h('p', { class: 'dim' }, filling || on ? 'Check it in Safari, then come back here. The balance saves itself.' : 'The page stays open in Safari. Tap a detail to copy it, then swipe back and paste it in.'), copyTiles(c, !on && !back_),
+      on && h('p', { class: 'waiting', role: 'status', 'data-t': Date.now() }, h('i', { 'aria-hidden': 'true' }), h('span', null, 'Looking for your balance')),
+      h('div', { class: 'btns' }, on ? h('div', { class: 'row2' }, btn('Type it', enter_, '', 'keyb'), btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo')) : btn('Type the balance', enter_, 'pri', 'keyb'), !on && h('div', { class: 'row2' }, btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo'), btn('Paste it', paste, '', 'clip')), h('div', { class: 'row2' }, btn('Open page again', () => go_(), 'txt'), on && btn('Paste it', paste, 'txt'))), oops]
+      : [h('h2', null, `Check your ${c.name} balance`), h('p', { class: 'dim' }, on ? 'Stash types everything in. You do the "not a robot" step, then come back. The balance saves itself.' : 'The store page opens in Safari, and everything it asks for is right here to copy.'), copyTiles(c),
         visa && [h('p', { class: 'sec' }, 'Which website is on the back of the card?'), h('div', { class: 'list', style: { marginTop: 0 } }, VISA_PAGES.map(([t, u]) => li(t, { on: () => { c.checkUrl = u; c.urlMine = true; const k = cardBy(c.id); if (k) { k.checkUrl = u; k.urlMine = true; } save(); go_(u); } })))],
         !url && look && h('p', { class: 'dim sm', style: { margin: '14px 2px 0' } }, `Stash doesn't have this store's exact page yet, so this opens search results from ${hostOf(c.site) || brandOf(c)?.site} only. ${on ? 'Tap the top one and autofill takes over.' : 'Skip any ads: fake balance pages steal cards.'}`),
         V.fill?.on && !c.number && h('p', { class: 'warn sm', style: { margin: '14px 2px 0' } }, 'Add the card number with Edit and Stash can fill this in for you.'),
         c.name === 'The Home Depot' && h('p', { class: 'dim sm', style: { margin: '14px 2px 0' } }, 'Home Depot asks you to sign in to an account first.'),
-        h('div', { class: 'btns' }, look && btn(on ? 'Check it for me' : 'Open the balance page', () => go_(), 'pri', on ? 'bolt' : 'link'), c.number && !back && h('button', { class: 'strip', style: { margin: 0 }, onclick: () => { l.close(); fillSetup(c); } }, h('i', { class: 'dot warm' }, ic('bolt')), h('span', null, h('b', null, !on ? 'Have Stash type it all in' : old ? 'Autofill has an update' : 'Come back with one tap'), h('span', { class: 'dim sm' }, !on ? 'Set it up once, free, about 3 minutes' : old ? 'Fixes copying and works at every store' : 'A banner brings the balance back for you')), ic('chev')),
+        h('div', { class: 'btns' }, look && btn(on ? 'Check it for me' : 'Open the balance page', () => go_(), 'pri', on ? 'bolt' : 'link'), c.number && !back && h('button', { class: 'strip', style: { margin: 0 }, onclick: () => { l.close(); fillSetup(c); } }, h('i', { class: 'dot warm' }, ic('bolt')), h('span', null, h('b', null, !on ? 'Have Stash type it all in' : 'Come back with one tap'), h('span', { class: 'dim sm' }, !on ? 'Set it up once, free, about 3 minutes' : 'A banner reopens Stash for you')), ic('chev')),
           h('div', { class: 'row2' }, btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo'), btn('Type it in', enter_, '', 'keyb')), call ? h('div', { class: 'row2' }, h('a', { class: 'btn txt', href: dial }, ic('phone'), 'Call them'), btn('Not now', () => l.close(), 'txt')) : btn('Not now', () => l.close(), 'txt'))];
     return body();
   }, () => { answerTo = null; pickerOpen = 0; if (V?.checking && !locking) redraw(); });
@@ -464,18 +516,22 @@ function balanceSheet(c, away, got) {
 function fillSetup(c) {
   if (demo) return toast('Not in the sample wallet'); if (!V.fill) { V.fill = { key: b64u(rnd(32)), on: false, step: 0 }; save(); }
   page('setup', l => {
-    const F = V.fill, canBanner = 'PushManager' in window && 'Notification' in window, ok = [F.on || F.step > 0, F.on || F.step > 1, (F.hv || (F.on ? 1 : 0)) >= HELPER, F.on, !!F.push || !canBanner], at = ok.indexOf(false), all = at < 0, update = F.on && !ok[2];
+    l.setup = true; const F = V.fill, canBanner = 'PushManager' in window && 'Notification' in window, fresh = (F.hv || 0) >= HELPER, ok = [F.on || F.step > 0, F.on || F.step > 1, fresh, fresh && F.on, !!F.tested, !!F.push || !canBanner], at = ok.indexOf(false), all = at < 0;
     const next = f => { f?.(); save(); setTimeout(() => layers.includes(l) && l.draw(), 350); }, step = (n, title, text, ...b) => h('div', { class: 'stepc' + (ok[n] ? ' did' : n === at ? ' now' : '') }, h('i', null, ok[n] ? ic('check') : String(n + 1)), h('div', null, h('b', null, title), !ok[n] && h('p', { class: 'dim sm' }, text), n === at && h('div', { class: 'btns', style: { marginTop: '12px' } }, b)));
+    const connect = () => { pickerOpen = Date.now(); const b = newBox('pair'); save(); openSafari(`${helperPage()}#k=${F.key}&b=${b}`); }, install = () => { pickerOpen = Date.now(); openSafari(new URL(`helper.user.js?v=${HELPER}`, location.href).href); };
+    const practice = async () => { pickerOpen = Date.now(); const url = new URL('practice.html', location.href).href; openSafari(await handOff({ id: 'practice', name: 'Practice', number: '6006491234567890', pin: '4821' }, url)); };
+    const says = btn('Safari says it\'s ready', () => next(() => { F.on = true; F.hv = HELPER; F.step = 4; }), 'txt'); /* in case the tick can't get through */
     const finish = () => { if (c && layers.includes(l)) { l.close(); redraw(); setTimeout(() => V && balanceSheet(cardBy(c.id) || c), 420); } else { l.draw(); redraw(); } };
-    return [bar('Autofill', l.close), h('h1', { class: 'bigt' }, all ? 'Autofill is on' : update ? 'One quick update' : F.on ? 'One last thing' : 'Never type a card number again'), h('p', { class: 'dim' }, all ? 'Stash opens the store page, types everything in, and brings the balance back.' : update ? 'This fixes copying the balance, and makes autofill work at every store.' : F.on ? 'Autofill works already. This saves you the copy and paste.' : 'A small free helper in Safari types your number, PIN, month and year into the store page, then picks up the balance. You set it up once.'),
+    return [bar('Autofill', l.close), h('h1', { class: 'bigt' }, all ? 'Autofill is on' : F.on && !fresh ? 'One last update' : at === 4 ? 'Now try it' : F.on && at === 5 ? 'It works' : 'Never type a card number again'), h('p', { class: 'dim' }, all ? 'Stash opens the store page, types everything in, and saves the balance when you come back.' : F.on && !fresh ? 'The balance now comes back by itself, with nothing to copy. After this, the helper keeps itself up to date.' : at === 4 ? 'A quick practice run, so you know it works before you need it.' : F.on && at === 5 ? 'The balance came back on its own. One more thing makes it even quicker.' : 'A small free helper in Safari types your number, PIN, month and year into the store page, then sends the balance back. You set it up once.'),
       step(0, 'Get the free Userscripts app', 'It lets Safari run small helpers. Install it, open it once, then come back.', btn('Open the App Store', () => { pickerOpen = Date.now(); window.open('https://apps.apple.com/us/app/userscripts/id1463298887', '_blank', 'noopener'); next(() => F.step = Math.max(F.step || 0, 1)); }, 'pri', 'down'), btn('I already have it', () => next(() => F.step = Math.max(F.step || 0, 1)), 'txt')),
       step(1, 'Turn it on in Settings', 'Open iPhone Settings, then Apps, Safari, Extensions, Userscripts. Turn it on, and set All Websites to Allow.', btn("I've turned it on", () => next(() => F.step = Math.max(F.step || 0, 2)), 'pri')),
-      step(2, F.on ? 'Update Stash Autofill' : 'Add Stash Autofill', `This opens in Safari as a page of text. Tap the button beside the web address, tap Userscripts, then tap the line that says it can be ${F.on ? 'installed or re-installed' : 'installed'}.`, btn('Open it in Safari', () => { pickerOpen = Date.now(); openSafari(new URL('helper.user.js', location.href).href); }, 'pri', 'link'), btn("I've done that", () => next(() => { F.hv = HELPER; F.step = Math.max(F.step || 0, 3); }))),
-      step(3, 'Connect it', 'Safari should say "Autofill is ready". Then come back here.', btn('Connect', () => { pickerOpen = Date.now(); openSafari(`${helperPage()}#k=${F.key}`); }, 'pri', 'bolt'), btn('It says ready', () => next(() => { F.on = true; F.step = 4; }))),
-      canBanner && step(4, 'Let it bring you back', 'iPhone only lets a notification reopen Stash. When the store shows your balance, a banner drops down. Tap it and the balance is saved. It carries the store name and amount, locked so only Stash can read them.', btn('Allow notifications', async e => { const b = e.currentTarget; b.disabled = true; let p = null; try { p = await banner(true); } catch (x) { console.warn(x); } b.disabled = false; if (!p) return toast(Notification.permission === 'denied' ? 'Turn on notifications for Stash in iPhone Settings' : "That didn't work. You can still copy and paste."); F.push = true; save(); toast('All set'); finish(); }, 'pri', 'bell'), btn('Skip, I\'ll copy and paste', finish, 'txt')),
-      h('p', { class: 'dim sm', style: { margin: '20px 2px 0' } }, "Userscripts is a free, open source app made by someone else. It can run on the websites you visit, so only add helpers you trust. Stash's does nothing until you start a check, works for 10 minutes, and only on that store's page. Your card goes straight from your phone to the store."),
-      F.on && h('div', { class: 'btns' }, btn('Connect again', () => { pickerOpen = Date.now(); openSafari(`${helperPage()}#k=${F.key}`); }, '', 'bolt'), all && btn('Reinstall the helper', () => { pickerOpen = Date.now(); openSafari(new URL('helper.user.js', location.href).href); }, '', 'link')),
-      F.on && btn('Turn off autofill', () => { navigator.serviceWorker?.ready.then(r => r.pushManager?.getSubscription()).then(s => s?.unsubscribe()).catch(() => {}); V.fill = null; save(); l.close(); redraw(); toast('Autofill is off. You can delete the helper in Userscripts.'); }, 'txt bad')];
+      step(2, F.on ? 'Update the helper' : 'Add the helper', `A page of text opens in Safari. Tap the button beside the web address, tap Userscripts, then tap the line that says "Tap to ${F.on ? 're-install' : 'install'}". Come back and tap Check it.`, btn(F.on ? 'Update it' : 'Get it', install, 'pri', 'link'), btn('Check it', connect, '', 'bolt'), says),
+      step(3, 'Connect it', 'Safari connects the two and says "Autofill is ready". Come back and this ticks itself.', btn('Connect', connect, 'pri', 'bolt'), says),
+      step(4, 'Do a practice run', 'It opens a pretend store. Watch it fill in, tap Check balance, then come back here. This ticks itself.', btn('Start the practice run', practice, 'pri', 'bolt'), btn('Skip', () => next(() => F.tested = 1), 'txt')),
+      canBanner && step(5, 'Let it bring you back', 'iPhone only lets a notification reopen Stash. With this on, a banner drops down when your balance is found. Tap it and you\'re back here. Without it, you go back to Stash yourself.', btn('Allow notifications', async e => { const b = e.currentTarget; b.disabled = true; let p = null; try { p = await banner(true); } catch (x) { console.warn(x); } b.disabled = false; if (!p) return toast(Notification.permission === 'denied' ? 'Turn on notifications for Stash in iPhone Settings' : "That didn't work. The balance still comes back without it."); F.push = true; save(); toast('All set'); finish(); }, 'pri', 'bell'), btn('Skip', finish, 'txt')),
+      h('p', { class: 'dim sm', style: { margin: '20px 2px 0' } }, "Userscripts is a free, open source app made by someone else. It can run on the websites you visit, so only add helpers you trust. Stash's does nothing until you start a check, works for 10 minutes, and only on that store's page. Your card goes straight from your phone to the store. The balance comes back through three free public message services, scrambled so only your Stash can read it. They never get your card number or the store's name."),
+      F.on && fresh && h('div', { class: 'btns' }, all && c && btn('Back to the check', finish, 'pri'), btn('Practice run', practice, '', 'bolt'), h('div', { class: 'row2' }, btn('Connect again', connect, 'txt'), btn('Reinstall helper', install, 'txt'))),
+      F.on && btn('Turn off autofill', () => { navigator.serviceWorker?.ready.then(r => r.pushManager?.getSubscription()).then(s => s?.unsubscribe()).catch(() => {}); V.fill = null; V.boxes = []; save(); collect(); l.close(); redraw(); toast('Autofill is off. You can delete the helper in Userscripts.'); }, 'txt bad')];
   }, () => { pickerOpen = 0; });
 }
 /* ---------- can this barcode be trusted? ---------- */
@@ -699,8 +755,7 @@ function drawWallet() {
   prior = places(); results = h('div', { class: 'results' });
   const big = document.createTextNode(d), small = h('small', null, '.' + ct), totalEl = h('div', { class: 'total num' }, V.settings.hide ? '$••••' : [big, small]);
   if (!V.settings.hide && shown != null) roll(shown, sum, v => { shown = v; const [a, b] = money(v).split('.'); big.data = a; small.textContent = '.' + b; return totalEl.isConnected || !totalEl.parentNode; }); else shown = sum;
-  const lit = [...new Set(cards.slice().sort((a, b) => b.balance - a.balance).map(c => c.color))];
-  main.replaceChildren(...[h('div', { class: 'aura', 'aria-hidden': 'true', style: { '--a': lit[0] || '#e0403c', '--b': lit[1] || '#f0a322' } }), demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Stash'), h('div', { class: 'icons' },
+  main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Stash'), h('div', { class: 'icons' },
     h('button', { class: 'icb', 'aria-label': V.settings.hide ? 'Show balances' : 'Hide balances', onclick: () => { V.settings.hide = !V.settings.hide; save(); redraw(); } }, ic(V.settings.hide ? 'eyeoff' : 'eye')),
     cards.length > 1 && h('button', { class: 'icb', 'aria-label': 'Sort cards', onclick: sortSheet }, ic('sort')))),
     cards.length ? [totalEl, h('p', { class: 'dim' }, `ready to spend on ${plural(cards.length - doubt, 'card')}` + (doubt ? `, ${doubt} more to check` : '')),
@@ -709,6 +764,12 @@ function drawWallet() {
   if (cards.length) drawResults(); else if (V.cards.length) main.append(usedRow());
   if (had) { input.focus(); input.setSelectionRange(query.length, query.length); }
 }
+/* Changing the landscape: the new one fades in over the old, everywhere at once. */
+async function pickScene(name) {
+  if (name === Glass.scene) return; const old = getComputedStyle($('#app')).background; if (!await Glass.load(name)) return toast('Connect to the internet once to get this one');
+  try { localStorage.setItem('stash-scene', name); } catch { /* it still changes for now */ } const f = h('div', { class: 'fade' }); f.style.background = old; $('#app').prepend(f); glide(f, { opacity: 0 }, { from: { opacity: 1 }, sp: SPRING.soft }).then(() => f.remove());
+}
+const sceneRow = () => h('div', { class: 'scenes', role: 'group', 'aria-label': 'Background' }, Object.entries(Glass.scenes).map(([k, n]) => h('button', { 'aria-pressed': String(Glass.scene === k), style: { '--p': `url(scene-${k}.webp)` }, onclick: async e => { const b = e.currentTarget; await pickScene(k); if (Glass.scene === k) for (const x of b.parentNode.children) x.setAttribute('aria-pressed', String(x === b)); } }, h('i'), n)));
 const usedRow = () => { const u = V.cards.filter(c => c.used); return u.length ? h('div', { class: 'list', style: { marginTop: '26px' } }, li('Used-up cards', { val: String(u.length), on: usedPage, chev: true })) : ''; };
 const emptyWallet = () => h('div', { class: 'empty' }, face({ name: 'Your first card', balance: 5000, color: '#0e4d5c', foil: 'c', number: '' }), h('h2', null, 'Put your gift cards in here'), h('p', null, 'Scan the barcode, type in the balance, and leave the plastic at home.'), btn('Add a card', () => addCard(), 'pri', 'scan'));
 function drawResults() {
@@ -750,7 +811,9 @@ function drawResults() {
   }
   wasPlain = plain;
 }
-const stack = (cards, anim) => h('div', { class: 'stack' }, cards.map((c, i) => { const f = face(c, { near: true }), b = h('button', { 'data-id': c.id, 'aria-label': `${c.name}, ${V.settings.hide ? 'balance hidden' : c.unsure ? 'balance not checked' : money(c.balance)}`, style: c.id === heroId ? { visibility: 'hidden' } : {}, onclick: e => detail(c.id, e.currentTarget) }, f);
+/* The more room there is, the more of each picture shows. */
+const peek = n => n <= 3 ? 'calc(63.05% + 14px)' : n <= 6 ? '156px' : n <= 12 ? '118px' : '92px';
+const stack = (cards, anim) => h('div', { class: 'stack', style: { '--peek': peek(cards.length) } }, cards.map((c, i) => { const f = face(c, { near: true }), b = h('button', { 'data-id': c.id, 'aria-label': `${c.name}, ${V.settings.hide ? 'balance hidden' : c.unsure ? 'balance not checked' : money(c.balance)}`, style: c.id === heroId ? { visibility: 'hidden' } : {}, onclick: e => detail(c.id, e.currentTarget) }, f);
   if (anim) glide(b, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: `translate3d(0,${120 + i * 26}px,0)` }, sp: SPRING.soft, delay: Math.min(i, 9) * 34 }); return b; }));
 /* The light on the cards moves as you scroll. */
 function gloss() { const H = innerHeight; for (const b of main.querySelectorAll('.stack button')) { const y = b.getBoundingClientRect().top; if (y > -260 && y < H + 60) $('.gloss', b).style.transform = `translate3d(${(y / H * 90 - 45).toFixed(1)}%,0,0)`; } }
@@ -768,7 +831,7 @@ function detail(id, from) {
   if (from) heroId = id;
   const l = page('detail', l => {
     l.live = true; const c = cardBy(id); if (!c) { setTimeout(() => l.close()); return []; }
-    const n = nearest(c), B = brandOf(c), flip = h('div', { class: 'flip' }, face(c, { near: !!from }), l.flipped && face(c, { back: true })), glow = h('i', { class: 'glow', style: { '--c0': c.color } });
+    const n = nearest(c), B = brandOf(c), flip = h('div', { class: 'flip' }, face(c, { near: !!from, bare: true }), l.flipped && face(c, { back: true })), glow = h('i', { class: 'glow', style: { '--c0': c.color } });
     if (l.flipped) flip.style.transform = 'rotateY(180deg)';
     const hero = h('div', { class: 'hero', role: 'button', tabindex: '0', 'aria-label': 'Flip card', onclick: () => flipCard(l), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(l); } } }, glow, h('div', { class: 'lift' }, flip));
     const bal = h('div', { class: 'bal num' }, V.settings.hide ? '••••' : amtOf(c)); if (!V.settings.hide && l.bal != null && l.bal !== c.balance && !c.unsure) roll(l.bal, c.balance, v => { bal.textContent = money(v); }); l.bal = c.balance;
@@ -815,11 +878,11 @@ const snap = n => { const d = window.devicePixelRatio || 1; return Math.round(n 
 const at = (x, y, s) => `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${s.toFixed(4)})`;
 function frontSheet(l, btn, copies) {
   const nav = $('#nav'), later = []; for (let n = btn.nextElementSibling; n && n.getBoundingClientRect().top < innerHeight; n = n.nextElementSibling) later.push(n);
-  const first = later[0]?.getBoundingClientRect(), nr = nav.getBoundingClientRect(), bar2 = nav.cloneNode(true), sheet = h('div', { class: 'front', 'aria-hidden': 'true' }), gap = h('div');
-  if (first && copies) sheet.append(h('div', { class: 'stack', style: { left: first.left + 'px', top: first.top + 'px', width: first.width + 'px' } }, later.map(n => { const k = n.cloneNode(true); n.style.visibility = 'hidden'; return k; })));
+  const first = later[0]?.getBoundingClientRect(), gapY = btn.parentElement.style.getPropertyValue('--peek') || '68px', nr = nav.getBoundingClientRect(), bar2 = nav.cloneNode(true), sheet = h('div', { class: 'front', 'aria-hidden': 'true' }), gap = h('div');
+  if (first && copies) sheet.append(h('div', { class: 'stack', style: { left: first.left + 'px', top: first.top + 'px', width: first.width + 'px', '--peek': gapY } }, later.map(n => { const k = n.cloneNode(true); n.style.visibility = 'hidden'; return k; })));
   else if (first) {
     const net = later.at(-1).getBoundingClientRect().bottom - btn.getBoundingClientRect().bottom; gap.style.height = net + 'px'; btn.after(gap); /* keeps the page the same height */
-    sheet.append(h('div', { class: 'stack', style: { left: first.left + 'px', top: first.top + 'px', width: first.width + 'px' } }, later));
+    sheet.append(h('div', { class: 'stack', style: { left: first.left + 'px', top: first.top + 'px', width: first.width + 'px', '--peek': gapY } }, later));
   }
   bar2.removeAttribute('id'); Object.assign(bar2.style, { left: nr.left + 'px', right: 'auto', width: nr.width + 'px' }); sheet.append(bar2); nav.style.visibility = 'hidden'; l.el.append(sheet);
   return { sheet, travel: Math.round(innerHeight - Math.min(first ? first.top : 1e9, nr.top) + 40), restore() { if (copies) later.forEach(n => n.style.visibility = ''); else if (gap.isConnected) { gap.before(...later); gap.remove(); } sheet.remove(); nav.style.visibility = ''; } };
@@ -832,6 +895,7 @@ function cardIn(l, btn) {
   const real = btn.firstChild, from = real.getBoundingClientRect(), end = hero.getBoundingClientRect();
   hold(btn); real.style.transition = 'none'; const front = frontSheet(l, btn);
   const spare = $('.flip .card', hero); spare.replaceWith(document.createComment('')); real.replaceWith(spare); $('.flip', hero).replaceChildren(real); real.style.transform = ''; btn.style.visibility = 'hidden';
+  const cap = $('.cap', real), cap2 = $('.cap', spare); if (cap2) cap2.style.opacity = ''; if (cap) glide(cap, { opacity: 0 }, { from: { opacity: 1 }, sp: SPRING.soft, delay: 60 }); /* the name melts away and leaves the picture */
   flying++; l.busy = true; let done = false;
   l.settle = () => { if (done) return; done = true; l.settle = null; l.busy = false; real.style.transition = ''; front.restore(); landed(); };
   l.frontNow = () => new DOMMatrix(getComputedStyle(front.sheet).transform).m42;
@@ -853,6 +917,7 @@ function cardOut(l, u, gone) {
   if (l.flipped) { const f = $('.flip', S); l.flipped = false; f._glide?.cancel(); f.style.transform = ''; f.animate([{ transform: 'perspective(1200px) rotateY(180deg)' }, { transform: 'perspective(1200px) rotateY(0deg)' }], { duration: 300, easing: 'cubic-bezier(.3,.4,.2,1)' }); }
   /* start the curve at the finger's speed */
   const far = T.y - C.y, ms = 520, slope = l.v && far > 1 ? Math.max(.1, Math.min(4.5, l.v.vy * ms / 1000 / far)) : .4, sp = { ms, css: `cubic-bezier(.22,${Math.min(1, .22 * slope).toFixed(3)},.1,1)` };
+  const cap = $('.flip .card:not(.rear) .cap', hero); if (cap) glide(cap, { opacity: 1 }, { sp: SPRING.soft });
   gloss(); const front = frontSheet(l, btn, true), sheen = $('.flip .card:not(.rear) .gloss', hero); if (sheen) glide(sheen, { transform: $('.gloss', btn).style.transform || 'none' }, { sp });
   flying++; let done = false;
   /* Everything is already where it belongs, so the real cards simply take over in the same frame. */
@@ -1068,7 +1133,7 @@ function editCard(card, seed = {}, resume) {
   const T = (k, props) => h('input', { type: 'text', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', value: d[k], oninput: e => { d[k] = e.target.value; prev(); }, ...props });
   let balText = d._bal ?? (d.balance ? (d.balance / 100).toFixed(2) : '');
   const added = [], pv = h('div'), sug = h('div', { class: 'sug hide' }), err = h('p', { class: 'err', role: 'alert' }), codeBox = h('div'), colors = h('div', { class: 'cols' }), chips = h('div', { class: 'chips wrap' }), ph = h('div', { class: 'photos' });
-  const routeBox = h('div'), prev = () => { pv.replaceChildren(face({ ...d, balance: cents(balText) || 0 })); const w = d.code || d.number || smart ? routeOf(d) : null; if (routeBox.dataset.w !== w) { routeBox.dataset.w = w || ''; routeBox.replaceChildren(...(w ? [h('div', { class: 'route' }, h('i', { class: 'dot' }, ic(ROUTES[w][1])), h('span', null, h('b', null, ROUTES[w][0]), h('span', { class: 'dim sm' }, ROUTES[w][2])))] : [])); } };
+  const routeBox = h('div'), prev = () => { pv.replaceChildren(face({ ...d, balance: cents(balText) || 0 })); drawLook(); const w = d.code || d.number || smart ? routeOf(d) : null; if (routeBox.dataset.w !== w) { routeBox.dataset.w = w || ''; routeBox.replaceChildren(...(w ? [h('div', { class: 'route' }, h('i', { class: 'dot' }, ic(ROUTES[w][1])), h('span', null, h('b', null, ROUTES[w][0]), h('span', { class: 'dim sm' }, ROUTES[w][2])))] : [])); } };
   /* a close-up of what the AI read, right under the box it filled in */
   const proof = (k, sure, unsure) => smart?.crops?.[k] && h('div', { class: 'proof' }, closeUp(smart.crops[k], 'Close-up from your photo'), h('small', { class: smart.check.includes(k) ? 'warn' : 'dim' }, smart.check.includes(k) ? unsure || 'Not certain about this one. Make sure it matches.' : sure || 'Read from your photo. Give it a quick look.'));
   const name = h('input', { id: 'f-store', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'words', placeholder: 'Target, Starbucks, anything', value: d.name, oninput: e => { d.name = e.target.value; const b = !d.cats.length && BRANDS.find(b => norm(b.name) === norm(d.name)); if (b) { d.color = b.color; d.cats = [...b.cats]; d.also ||= b.also; also.value = d.also; drawColors(); drawChips(); } clearTimeout(siteT); siteT = setTimeout(drawLogo, 400); prev(); suggest(); } });
@@ -1083,6 +1148,12 @@ function editCard(card, seed = {}, resume) {
     try { const x = await drawCode(cd); img.append(codeImg(x, Math.min(310, (img.clientWidth || 340) - 32), SQUARE.has(cd.format) ? 170 : 90)); const ok = await selfCheck(cd); note.textContent = ok ? 'Checked. This copy scans the same as the original.' : "This copy doesn't read back exactly. Add a photo of the card as a backup."; note.className = ok ? 'good' : 'warn'; } catch { img.append("Couldn't draw this one. Add a photo of the card instead."); }
   };
   const logoRow = h('div', { class: 'logorow' });
+  /* which picture the card wears */
+  const patt = h('button', { type: 'button', class: 'dim sm', style: { minHeight: '32px' }, onclick: () => { d.foil = uid(); prev(); } }, 'New pattern'), look = h('div'); let lookNow = '';
+  const drawLook = () => { const has = V.settings.logos !== false && !DEMO_ONLY && !!ART[brandOf(d)?.name], cur = d.look === 'mine' && d.front ? 'mine' : d.look === 'plain' || !has ? 'plain' : 'store', plain = cur === 'plain'; for (const e of [colors, patt]) e.style.display = plain ? '' : 'none'; if (lookNow === cur + has) return; lookNow = cur + has;
+    look.replaceChildren(segment('Card picture', [has && ['store', 'Real card'], ['mine', 'My photo'], ['plain', 'Plain']].filter(Boolean), cur, k => { if (k !== 'mine') { d.look = k === 'store' ? null : k; drawLook(); return prev(); }
+      const wear = async () => { d.look = 'mine'; d.tone = await topTone(await Photos.url(d.front)); drawLook(); prev(); }; if (d.front) return wear();
+      lookNow = ''; drawLook(); pickFile('image/*', async f => { try { const id = await Photos.add(f); added.push(id); d.front = id; drawPh(); await wear(); } catch { toast("Couldn't open that photo"); } }); })); };
   const drawLogo = () => logoRow.replaceChildren(...[logoTile(d, true), btn(d.logo ? 'Change picture' : 'Use my own logo', () => pickFile('image/*', async f => { try { const id = await Photos.add(f, 400); added.push(id); d.logo = id; drawLogo(); prev(); } catch { toast("Couldn't open that picture"); } }), '', 'photo'), d.logo && h('button', { type: 'button', class: 'icb', 'aria-label': 'Remove my logo', onclick: () => { d.logo = null; drawLogo(); prev(); } }, ic('x'))].filter(Boolean));
   let siteT; const siteIn = T('site', { id: 'f-site', inputmode: 'url', autocapitalize: 'none', placeholder: brandOf(d)?.site || 'joesdeli.com', oninput: e => { d.site = e.target.value; clearTimeout(siteT); siteT = setTimeout(() => { drawLogo(); prev(); }, 500); } });
   const drawPh = () => ph.replaceChildren(...[['front', 'Front photo'], ['back', 'Back photo']].map(([k, t]) => { const b = h('button', { type: 'button', class: 'ph', 'aria-label': d[k] ? 'Remove ' + t : 'Add ' + t, onclick: () => d[k] ? confirmSheet(`Remove ${t.toLowerCase()}?`, 'You can add another one any time.', 'Remove', () => { d[k] = null; drawPh(); }) : pickFile('image/*', async f => { try { const id = await Photos.add(f); added.push(id); d[k] = id; drawPh(); } catch { toast("Couldn't open that photo"); } }) }, ic('photo'), t); if (d[k]) Photos.url(d[k]).then(u => { if (u) { b.style.backgroundImage = `url(${u})`; b.replaceChildren(); } }); return b; }));
@@ -1119,7 +1190,7 @@ function editCard(card, seed = {}, resume) {
     h('p', { class: 'sec' }, 'Photos', h('span', null, 'Your backup if a barcode fails')), ph,
     h('p', { class: 'sec' }, 'Good for'), chips, F('Also works at', also, 'Separate stores with commas. The back of the card lists them.'),
     h('p', { class: 'sec' }, 'Logo'), logoRow, F('Store website', siteIn, 'Stash finds the logo from this. Common stores are filled in for you.'),
-    h('p', { class: 'sec' }, 'Look', h('button', { type: 'button', class: 'dim sm', style: { minHeight: '32px' }, onclick: () => { d.foil = uid(); prev(); } }, 'New pattern')), colors,
+    h('p', { class: 'sec' }, 'Card picture', patt), look, colors,
     F('Notes', h('textarea', { id: 'f-notes', value: d.notes, placeholder: 'Birthday gift from Grandma, online only…', oninput: e => d.notes = e.target.value })), F('Balance page link', T('checkUrl', { onchange: () => d.urlMine = true, id: 'f-url', inputmode: 'url', autocapitalize: 'none', placeholder: 'Optional' })),
     !isNew && btn('Delete card', () => confirmSheet(`Delete ${card.name}?`, card.balance ? `It still has ${money(card.balance)}. This removes the number, barcode and history.` : 'This removes the number, barcode and history.', 'Delete card', () => { const at = V.cards.findIndex(c => c.id === card.id), gone = V.cards.splice(at, 1)[0]; saved = true; draft = null; l.close(); changed(); redraw(); toast(`${card.name} deleted`, 'Undo', () => { V.cards.splice(at, 0, gone); changed(); redraw(); }); }), 'txt bad', 'trash'),
     h('div', { class: 'save' }, err, btn(isNew ? 'Save card' : 'Save changes', () => commit(), 'pri'))
@@ -1225,10 +1296,11 @@ function drawSettings() {
   const s = V.settings, since = V.backupAt ? `Last backup ${shortDate(V.backupAt)}` + (V.changes ? `, ${plural(V.changes, 'change')} since` : '') : 'No backup yet';
   const noDemo = fn => () => demo ? toast('Not in the sample wallet') : fn();
   main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Settings')),
+    h('p', { class: 'sec' }, 'Background'), sceneRow(),
     h('p', { class: 'sec' }, 'Backup'), h('div', { class: 'list', style: { marginTop: 0 } }, li('Back up now', { sub: h('span', { class: !V.backupAt || V.changes > 10 ? 'warn' : '' }, since), icon: 'down', on: noDemo(backupSheet) }), li('Restore from a backup', { icon: 'up', on: noDemo(() => restoreFlow()) })), h('p', { class: 'dim sm', style: { margin: '8px 2px 0' } }, 'Your cards live only on this phone. If you lose it or delete the app, a backup is the only way to get them back.'),
     h('p', { class: 'sec' }, 'Privacy'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Unlock with Face ID', null, meta?.bio, noDemo(() => meta.bio ? confirmSheet('Turn off Face ID?', "You'll unlock with your passcode.", 'Turn off', async () => { meta.bio = null; await DB.put('kv', 'meta', meta); redraw(); }) : enableFace())), li('Lock the app', { val: LOCKS.find(x => x[0] === s.lock)?.[1], on: () => choice('Lock the app', LOCKS, s.lock, v => s.lock = v) }), li('Change passcode', { on: noDemo(changePass) }), li('Autofill for balance checks', { sub: h('span', { class: V.fill?.on && (V.fill.hv || 1) < HELPER ? 'warn' : '' }, !V.fill?.on ? 'Off. Types your card into store pages' : (V.fill.hv || 1) < HELPER ? 'Update ready' : 'On'), icon: 'bolt', on: noDemo(() => fillSetup()) }), li('Recovery key', { sub: h('span', { class: meta && !meta.rec ? 'warn' : '' }, meta?.rec ? `On since ${shortDate(meta.rec.at)}. Tap for a new one` : 'Off. Gets you back in if you forget'), icon: 'key', on: noDemo(setRecovery) }), toggle('Hide balances', null, s.hide, () => { s.hide = !s.hide; save(); redraw(); }), li('Lock now', { icon: 'lock', on: noDemo(lock) })),
     h('p', { class: 'sec' }, 'Reminders'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Stores near me', 'Checks when you open the app', s.near, () => { if (s.near) { s.near = false; pos = null; V.near = null; save(); redraw(); } else { s.near = true; refreshNear(true); } }), 'setAppBadge' in navigator && toggle('Number on the app icon', 'Counts cards that need attention', s.badge, async () => { if (!s.badge && 'Notification' in window && Notification.permission !== 'granted') { if (await Notification.requestPermission() !== 'granted') return toast('Allow notifications to show the number'); } s.badge = !s.badge; save(); redraw(); }), li('Flag a forgotten card after', { val: plural(s.idle, 'day'), on: () => choice('Flag a forgotten card after', [30, 45, 60, 90].map(n => [n, plural(n, 'day')]), s.idle, v => s.idle = v) }), li('Low balance is under', { val: money(s.low), on: () => choice('Low balance is under', [300, 500, 1000, 1500].map(n => [n, money(n)]), s.low, v => s.low = v) })),
-    h('div', { class: 'list', style: { marginTop: '28px' } }, toggle('Store logos', "Found through Google, DuckDuckGo and the App Store. They see the store's name, never your card.", s.logos !== false, () => { s.logos = s.logos === false; if (!s.logos) { V.logos = {}; pics.clear(); window.caches?.delete(LOGO_CACHE); } save(); redraw(); sharpenLogos(); }), li('Used-up cards', { val: String(V.cards.filter(c => c.used).length), on: usedPage }), h('button', { class: 'li warn', onclick: noDemo(eraseAll) }, h('span', null, 'Erase everything'))),
+    h('div', { class: 'list', style: { marginTop: '28px' } }, toggle('Store logos and card pictures', "Logos come from Google, DuckDuckGo and the App Store. Card pictures come from giftcards.com and Tango. They can tell which store, never your card.", s.logos !== false, () => { s.logos = s.logos === false; if (!s.logos) { V.logos = {}; pics.clear(); window.caches?.delete(LOGO_CACHE); } save(); redraw(); sharpenLogos(); }), li('Used-up cards', { val: String(V.cards.filter(c => c.used).length), on: usedPage }), h('button', { class: 'li warn', onclick: noDemo(eraseAll) }, h('span', null, 'Erase everything'))),
     h('p', { class: 'dim sm', style: { margin: '18px 2px' } }, `Stash ${VERSION}. No account, no ads, no tracking. Store locations come from OpenStreetMap contributors.`)
   ].filter(Boolean));
 }
@@ -1266,7 +1338,7 @@ function restoreFlow(onboard) {
       b.disabled = true; err.textContent = '';
       try {
         const data = await readBackup(file, a.value); l.close();
-        const put = async () => { const old = V.settings; V = { ...freshVault(), ...data.vault, settings: { ...SETTINGS, ...data.vault.settings, lock: old.lock, near: false, badge: false }, backupAt: Date.now(), changes: 0, fill: null, checking: null }; for (const [id, x] of Object.entries(data.photos || {})) await DB.put('photos', id, await seal(key, unb64(x))); await save(); await Photos.sweep(); redraw(); toast(`${plural(V.cards.length, 'card')} restored`); };
+        const put = async () => { const old = V.settings; V = { ...freshVault(), ...data.vault, boxes: [], settings: { ...SETTINGS, ...data.vault.settings, lock: old.lock, near: false, badge: false }, backupAt: Date.now(), changes: 0, fill: null, checking: null }; for (const [id, x] of Object.entries(data.photos || {})) await DB.put('photos', id, await seal(key, unb64(x))); await save(); await Photos.sweep(); redraw(); toast(`${plural(V.cards.length, 'card')} restored`); };
         if (onboard) return onboard(put);
         confirmSheet('Replace what is here?', `This backup has ${plural(data.vault.cards.length, 'card')}. It replaces the ${plural(V.cards.length, 'card')} in the app now.`, 'Replace', put);
       } catch (e) { err.textContent = e.message; b.disabled = false; }
@@ -1280,7 +1352,7 @@ const lockEl = h('div', { class: 'lock hide' }); document.body.append(lockEl);
 const lockShow = (...k) => { const step2 = !lockEl.classList.contains('hide') && !lockEl.inert; hold(lockEl); lockEl.style.opacity = lockEl.style.transform = ''; lockEl.inert = false; lockEl.className = 'lock'; lockEl.replaceChildren(Glass.backdrop(), ...k.flat(3).filter(Boolean)); lockEl.scrollTop = 0; Glass.fit(lockEl); $('#app').inert = true; if (!step2) [...lockEl.querySelectorAll('.keys button')].forEach((e, i) => glide(e, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'scale(.7)' }, sp: SPRING.pop, delay: 40 + (i / 3 | 0) * 34 + i % 3 * 16 })); if (step2) [...lockEl.children].forEach((e, i) => e.classList.contains('logo') || e.classList.contains('wall') || glide(e, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'translate3d(28px,0,0)' }, sp: SPRING.quick, delay: i * 14 })); };
 const lockHide = () => { inertness(); if (lockEl.classList.contains('hide')) return; lockEl.inert = true; glide(lockEl, { opacity: 0, transform: 'scale(1.05)' }, { sp: SPRING.quick }).then(() => { if (!lockEl.inert) return; lockEl.className = 'lock hide'; lockEl.replaceChildren(); }); };
 addEventListener('resize', () => { if (lockEl.classList.contains('hide') || lockEl.inert) return; const w = $('.wall', lockEl); if (!w || Math.min(innerWidth, 520) + 'x' + innerHeight === Glass.size || document.activeElement?.tagName === 'INPUT') return; w.replaceWith(Glass.backdrop()); Glass.fit(lockEl); });
-const logo = () => h('img', { class: 'logo', src: 'icon-180.png', alt: '' });
+const logo = () => h('img', { class: 'logo', src: 'mark.png', alt: '' });
 /* Six-digit keypad, or a longer password. Resolves through cb(passcode); cb returns an error message or nothing. */
 function askPass({ title, text, kind, extra, face, alt }, cb) {
   let s = '', busy = false; const err = h('p', { class: 'warn', role: 'alert', style: { minHeight: '24px' } });
@@ -1313,7 +1385,7 @@ async function rawKey(pass) {
 }
 async function enter(raw) {
   key = await vaultKey(raw); raw.fill(0); const box = await DB.get('kv', 'vault'), v = box ? JSON.parse(td.decode(await open_(key, box))) : freshVault();
-  V = { ...freshVault(), ...v, settings: { ...SETTINGS, ...v.settings } }; first = true; shown = null; lockHide(); redraw(); updateBadge(); sharpenLogos(); setTimeout(checkMail, 350); setTimeout(cacheReader, 6000); if (V.settings.near) refreshNear();
+  V = { ...freshVault(), ...v, settings: { ...SETTINGS, ...v.settings } }; first = true; shown = null; lockHide(); redraw(); updateBadge(); sharpenLogos(); setTimeout(checkMail, 350); collect(); back_at = Date.now(); setTimeout(cacheReader, 6000); if (V.settings.near) refreshNear();
   if (draft) { const d = draft; draft = null; editCard(d.isNew ? null : cardBy(d.d.id), {}, d.d); }
 }
 /* Saves the card reader to the phone once, so smart scan works with no signal. */
@@ -1396,7 +1468,7 @@ function startOver() {
 }
 
 let locking = false, newer = false; if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { newer = true; });
-function lock() { if (newer && !draft) { curtain.classList.remove('hide'); return location.reload(); } locking = true; const keep = draft; closeAll(); locking = false; draft = keep; $('.toast')?.remove(); key = V = null; pos = null; heroId = null; shown = null; for (const u of ownPics.values()) URL.revokeObjectURL(u); ownPics.clear(); $('#nav').style.visibility = ''; batch = null; closing = null; flying = 0; stale = false; over.replaceChildren(); $('.ghost')?.remove(); query = ''; cat = ''; main.replaceChildren(); $('#nav').replaceChildren(); unlockScreen(true); }
+function lock() { if (newer && !draft) { curtain.classList.remove('hide'); return location.reload(); } locking = true; const keep = draft; closeAll(); locking = false; draft = keep; $('.toast')?.remove(); key = V = null; pos = null; heroId = null; shown = null; opened.clear(); collect(); for (const u of ownPics.values()) URL.revokeObjectURL(u); ownPics.clear(); $('#nav').style.visibility = ''; batch = null; closing = null; flying = 0; stale = false; over.replaceChildren(); $('.ghost')?.remove(); query = ''; cat = ''; main.replaceChildren(); $('#nav').replaceChildren(); unlockScreen(true); }
 function unlockScreen(auto) {
   const face = meta.bio && (async () => { try { const s = await faceSecret(meta.bio.id, meta.bio.salt); await enter(await open_(await prfKey(s), meta.bio.wrap)); } catch { /* fall back to the passcode */ } });
   askPass({ title: 'Stash is locked', text: meta.kind === 'pw' ? 'Type your password.' : 'Enter your passcode.', kind: meta.kind, face, alt: btn('Forgot passcode?', () => forgotScreen(), 'txt') }, async p => { let raw; try { raw = await rawKey(p); } catch (e) { return e.message; } await enter(raw); });
@@ -1456,6 +1528,8 @@ function startDemo() {
 (async () => {
   if (DEMO_ONLY) return startDemo();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  await Promise.race([Glass.ready, new Promise(r => setTimeout(r, 1500))]); /* the landscape first, so the lock screen never flashes */
+  Glass.ready.then(ok => ok && dispatchEvent(new Event('resize')));
   if (!window.isSecureContext || !crypto.subtle) return lockShow(logo(), h('h1', null, 'Open Stash over https'), h('p', null, 'Encryption and the camera only work on a secure address, like your GitHub Pages link.'));
   try { meta = await DB.get('kv', 'meta'); } catch { return lockShow(logo(), h('h1', null, "Stash can't save on this browser"), h('p', null, 'Turn off Private Browsing, or open it from your Home Screen.')); }
   if (meta) unlockScreen(true); else if (isIOS && !installed) installScreen(); else welcome();
