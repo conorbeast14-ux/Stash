@@ -28,21 +28,34 @@ const ROUTES = {
   scan: ['Scan at the register', 'scan', 'Stash has the barcode. Hold up your phone and the cashier scans it.'],
   pay: ['Pay with the card number', 'cards', 'This is a prepaid bank card. Type the number in at online checkout, or add the card to Apple Wallet to tap in stores. Stash keeps the number and tracks the balance.'],
   redeem: ['Redeem the code online', 'link', 'This store loads the money onto your account. Copy the code into their app or website.'],
-  number: ['Read the number to the cashier', 'keyb', 'This card has no barcode. Checkout shows the number big and clear, and you can try a barcode made from it.'],
+  number: ['Read the number to the cashier', 'keyb', 'There is no barcode to pay with on this card. Checkout shows the number big and clear so the cashier can type it in.'],
+  app: ['Pay in their app', 'phone', "This store wants the plastic card in your hand, or its own app. Add the number and PIN to the app once, then order ahead and pick it up."],
   photo: ['Show the photo', 'photo', 'Stash kept your photos. Add the number so checkout can show it.']
 };
-const routeOf = c => c.code && !RETAIL.has(c.code.format) ? 'scan' : bankCard(c.number) || (c.cats?.includes('anywhere') && c.number) ? 'pay' : c.number && REDEEM.has((c.name || '').toLowerCase()) ? 'redeem' : c.number ? 'number' : 'photo';
+/* Stores whose registers only take the real card or their own app, so a barcode made from the number can't work there. */
+const INAPP = { subway: 'https://www.subway.com/' };
+const routeOf = c => c.code && !RETAIL.has(c.code.format) ? 'scan' : bankCard(c.number) || (c.cats?.includes('anywhere') && c.number) ? 'pay' : c.number && REDEEM.has((c.name || '').toLowerCase()) ? 'redeem' : c.number && INAPP[norm(c.name || '')] ? 'app' : c.number ? 'number' : 'photo';
 
 /* ---------- making sense of the text ---------- */
 const PHONE = /(?:\+?1[\s.\-]?)?\(?(?:8(?:00|33|44|55|66|77|88)|[2-9]\d{2})\)?[\s.\-]\d{3}[\s.\-]\d{4}(?!\d)|(?:^|\D)1?8(?:00|33|44|55|66|77|88)\d{7}(?!\d)/;
-const NUM_LABEL = /(?:gift\s*card|card|certificate|account|acct|serial|voucher|egift)\s*(?:number|num|no|nbr|#)\b\.?|(?:number|no\.|#)\s*:|card\s*#/i;
+const NUM_LABEL = /(?:gift\s*card|e-?gift|card|certificate|cert|account|acct|voucher)\.?\s*(?:(?:number|num|nbr|no)(?![a-z])\.?|#)|(?:^|[^a-z])card\s*:|(?:^|[^a-z])(?:number|no\.|#)\s*:/i, NUM_LABELS = new RegExp(NUM_LABEL.source, 'gi');
+/* Numbers that are printed on the card but never pay for anything. */
+const NOT_NUM = /(?:^|[^a-z])(?:serial|ser|s\/n|sn|upc|sku|item|lot|batch|ref(?:erence)?|control|activation|order|trace|model|proxy|store)\.?\s*(?:number|num|nbr|no|code|id)?\.?\s*#?\s*[:.]?\s*$/i;
+const TOLL = /(^|[^\d\s.\-(])([\s.\-]*)((?:1[\s.\-]?)?\(?8(?:00|33|44|55|66|77|88)\)?[\s.\-]{1,2}\d{3}[\s.\-]\d{4})/g;
+/* Cards sold on a rack at another store carry a long barcode that the other store scans to sell and switch on the card.
+   It holds the product code plus a tracking number. It is not the card number, and the store the card is for can't take it as payment.
+   076750 and 799366 are the two big companies that supply those racks. */
+const shelfCode = (t, number, words = '') => /^\d{20,}$/.test(t || '') && ((t.length >= 22 && /^(?:0?76750|799366)/.test(t)) || (t.length >= 24 && (number ? !t.includes(number) : /sold by .{0,12}(?:party|retailer)|3\w{0,2}\s*party\s*retailer/i.test(words))));
+const isLink = c => c.format === 'QRCode' && /^(?:https?:|www\.)/i.test(c.text);
+/* Same number, allowing for a digit the camera misread. */
+const nearly = (a, b) => a === b || (a.length === b.length && a.length > 11 && [...a].filter((x, i) => x !== b[i]).length <= 2);
 /* Stores print the PIN under a lot of names. "Event" and "scratch" are the weakest hints, so they are tried last. */
 const PIN_WORDS = /\b(?:p\.?i\.?n\.?|(?:card\s*)?(?:access|secur[il1]ty|sec|verification|validation|auth(?:orization)?|authentication)\.?\s*(?:c[o0]de|number|num|no|value|pin|#)|c(?:sc|id|vn|vv2?|vc2?)|ean)\b/i, PIN_WEAK = /\b(?:scratch(?:\s*off)?|event\s*(?:code|number|no))\b/i, PIN_LABEL = { test: t => PIN_WORDS.test(t) || PIN_WEAK.test(t) };
 const digitish = s => s.replace(/[A-Za-z0-9|]+/g, w => /\d/.test(w) && /^[\dOoIl|]+$/.test(w) ? w.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1') : w);
 const lastDay = (y, m) => ymd(new Date(y, m, 0));
 function understand(sides, codes) {
   const L = sides.flatMap((s, i) => (s?.lines || []).map(l => ({ ...l, side: i, cx: l.x + l.w / 2, cy: l.y + l.h / 2, right: l.x + l.w })));
-  const out = { proof: {}, check: [] }, pay = codes.find(c => !RETAIL.has(c.format)), shelf = codes.filter(c => RETAIL.has(c.format)).map(c => c.text), all = L.map(l => l.text).join('\n');
+  const out = { proof: {}, check: [] }, scans = codes.filter(c => !RETAIL.has(c.format) && !isLink(c)), shelf = codes.filter(c => RETAIL.has(c.format)).map(c => c.text), all = L.map(l => l.text).join('\n');
   const near = (a, test) => { /* a value printed next to a label: same line to the right, or just under it */
     let best = null; for (const b of L) { if (b === a || b.side !== a.side || !test(b)) continue; const dy = b.cy - a.cy, row = Math.abs(dy) < a.h * .7 && b.x > a.cx, below = dy > 0 && dy < a.h * 3.2 && b.x < a.right + a.h && b.right > a.x - a.h; if (!row && !below) continue; const far = row ? b.x - a.right : dy + Math.abs(b.x - a.x); if (!best || far < best.far) best = { far, b }; } return best?.b; };
   const proofOf = l => ({ side: l.side, x: l.x, y: l.y, w: l.w, h: l.h, cx: l.cx, cy: l.cy, t: l.t || 0 });
@@ -54,25 +67,39 @@ function understand(sides, codes) {
     out.expiry = full && +m[2] >= 1 && +m[2] <= 31 ? ymd(new Date(y, mo - 1, +m[2])) : lastDay(y, mo); out.proof.expiry = proofOf(l); break;
   }
 
-  /* card number: every long run of digits is a candidate, then the most card-like one wins */
-  const cand = [], put = (raw, l, extra, why) => { const n = raw.replace(/[^0-9A-Za-z]/g, ''); if (n.length < 8 || n.length > 30) return; cand.push({ n, l, s: extra + l.conf + (n.length === 16 || n.length === 19 ? 3 : n.length > 12 ? 2 : n.length > 9 ? .5 : -1.5), why }); };
+  /* card number: every long run of digits is a candidate, then the most card-like one wins.
+     What the card itself says comes first: a number printed next to "Card #" always beats one that only matches the barcode. */
+  const cand = [], put = (raw, l, extra, named) => { const n = raw.replace(/[^0-9A-Za-z]/g, ''); if (n.length < 8 || n.length > 34) return; cand.push({ n, l, named, s: extra + l.conf + (n.length > 22 ? -2 : n.length === 16 || n.length === 19 ? 3 : n.length > 12 ? 2 : n.length > 9 ? .5 : -1.5) }); };
+  const RUN = /(?:\d[\s.\-·]*){8,30}/g, noPhones = (t, raw) => t.replace(TOLL, (m, a, b, c, at) => NUM_LABEL.test(raw.slice(Math.max(0, at - 16), at + a.length + b.length)) ? m : a + b + 'x'.repeat(c.length));
+  /* the label right before a number, with nothing but a few characters in between */
+  const labelBefore = (raw, at) => { const b = raw.slice(0, at); let end = -1; for (const m of b.matchAll(NUM_LABELS)) end = m.index + m[0].length; return end >= 0 && at - end <= 14 && !/\d/.test(b.slice(end)); };
+  /* a label in its own box belongs to one number only: the closest */
+  const owns = new Set(); for (const a of L) { if (!NUM_LABEL.test(a.text) || a.text.length > 45) continue; const t = noPhones(digitish(a.text), a.text); if ([...t.matchAll(RUN)].some(m => labelBefore(a.text, m.index))) continue; const v = near(a, b => { const q = digitish(b.text), n = q.replace(/\D/g, '').length; return n >= 4 && n / q.replace(/\s/g, '').length > .7 && !PHONE.test(q); }); if (v) owns.add(v); }
+  const holds = d => scans.find(c => c.text === d || nearly(c.text, d)) ? 6 : scans.some(c => c.text.includes(d) || d.includes(c.text)) ? 3 : 0, 
+    /* the rack barcode's own digits, whole or in pieces. The real number can also be hiding inside it, so a labeled one or a full-length one standing alone still counts. */
+    junk = (d, named, l) => shelfCode(d, '', all) || scans.some(c => shelfCode(c.text, '', all) && (nearly(c.text, d) || (!named && c.text.includes(d) && (![16, 19].includes(d.length) || L.some(b => b !== l && b.side === l.side && Math.abs(b.cy - l.cy) < l.h * .6 && /^\d{5,}$/.test(b.text.replace(/\s/g, '')) && c.text.includes(b.text.replace(/\s/g, '')))))));
   for (const l of L) {
-    const t = digitish(l.text), labelled = NUM_LABEL.test(l.text), phone = PHONE.test(t), pinny = PIN_LABEL.test(l.text);
-    for (const m of t.matchAll(/(?:\d[\s.\-·]*){8,30}/g)) {
+    const t = noPhones(digitish(l.text), l.text), phone = PHONE.test(t), pinny = PIN_LABEL.test(l.text);
+    for (const m of t.matchAll(RUN)) {
       const d = m[0].replace(/\D/g, ''); if (shelf.some(x => x.endsWith(d) || d.endsWith(x))) continue;
-      const isPhone = phone && (d.length === 10 || d.length === 11) && !labelled; if (isPhone) continue;
-      const above = !labelled && L.find(a => a.side === l.side && NUM_LABEL.test(a.text) && near(a, b => b === l) === l);
-      put(d, l, (labelled ? 3 : above ? 3 : 0) - (pinny && d.length < 13 ? 5 : 0) + (pay && (pay.text === d ? 6 : pay.text.includes(d) || d.includes(pay.text) ? 3 : 0) || 0) + Math.min(1, l.h / 60));
+      const named = labelBefore(l.text, m.index) || owns.has(l), isPhone = phone && (d.length === 10 || d.length === 11) && !named; if (isPhone) continue;
+      put(d, l, (named ? 12 : 0) - (junk(d, named, l) ? 14 : 0) - (pinny && d.length < 13 && !named ? 5 : 0) - (NOT_NUM.test(l.text.slice(0, m.index)) && !named ? 3 : 0) + holds(d) + Math.min(1, l.h / 60), named);
     }
   }
   /* long numbers printed across two boxes on one row, or on two rows */
   const strips = L.filter(l => /^[\d\s.\-]{4,}$/.test(digitish(l.text)) && !PHONE.test(l.text));
-  for (const a of strips) for (const b of strips) { if (a === b || a.side !== b.side || Math.abs(a.h - b.h) > a.h * .4) continue; const A = digitish(a.text).replace(/\D/g, ''), B = digitish(b.text).replace(/\D/g, ''), row = Math.abs(a.cy - b.cy) < a.h * .5 && b.x > a.right - 4 && b.x - a.right < a.h * 1.7, two = b.cy > a.cy && b.cy - a.cy < a.h * 1.7 && Math.abs(a.x - b.x) < a.h && A.length >= 6 && A.length < 13; if ((row || two) && A.length + B.length <= 22 && A.length + B.length >= 12) put(A + B, { ...a, conf: Math.min(a.conf, b.conf), same: false, w: row ? b.right - a.x : a.w, cx: row ? (a.x + b.right) / 2 : a.cx }, row ? 1 : -.5); }
+  for (const a of strips) for (const b of strips) { if (a === b || a.side !== b.side || Math.abs(a.h - b.h) > a.h * .4) continue; const A = digitish(a.text).replace(/\D/g, ''), B = digitish(b.text).replace(/\D/g, ''), row = Math.abs(a.cy - b.cy) < a.h * .5 && b.x > a.right - 4 && b.x - a.right < a.h * 1.7, two = b.cy > a.cy && b.cy - a.cy < a.h * 1.7 && Math.abs(a.x - b.x) < a.h && A.length >= 6 && A.length < 13; if ((row || two) && A.length + B.length <= 22 && A.length + B.length >= 12) put(A + B, { ...a, conf: Math.min(a.conf, b.conf), same: false, w: row ? b.right - a.x : a.w, cx: row ? (a.x + b.right) / 2 : a.cx }, (row ? 1 : -.5) + (owns.has(a) ? 12 : 0) + holds(A + B), owns.has(a)); }
+  /* and across three to five boxes on one row */
+  for (const a of strips) { let end = a, n = digitish(a.text).replace(/\D/g, ''), k = 1, conf = a.conf; for (;;) { const b = strips.filter(b => b.side === a.side && b !== end && Math.abs(b.cy - end.cy) < a.h * .5 && Math.abs(b.h - a.h) < a.h * .4 && b.x > end.right - 4 && b.x - end.right < a.h * 1.7).sort((p, q) => p.x - q.x)[0]; if (!b || k > 4) break; end = b; k++; n += digitish(b.text).replace(/\D/g, ''); conf = Math.min(conf, b.conf); if (k > 2 && n.length >= 12 && n.length <= 22) put(n, { ...a, conf, same: false, w: end.right - a.x, cx: (a.x + end.right) / 2 }, 1 + k * .2 + (owns.has(a) ? 12 : 0) + holds(n), owns.has(a)); } }
   /* claim codes with letters */
   for (const l of L) { const m = l.text.replace(/\s*-\s*/g, '-').match(/\b[A-Z0-9]{4,6}(?:-[A-Z0-9]{4,6}){1,4}\b/) || (/(claim|redeem|redemption|gift)\s*code/i.test(l.text) && l.text.match(/[:\s]([A-Z0-9]{10,18})\b/)); if (m && /[A-Z]/.test(m[1] || m[0]) && /\d/.test(m[1] || m[0])) cand.push({ n: m[1] || m[0], l, s: 4 + l.conf, claim: true }); }
-  cand.sort((a, b) => b.s - a.s); const top = cand[0];
-  if (top) { out.number = top.n; out.proof.number = proofOf(top.l); const agree = pay && (pay.text === top.n || pay.text.includes(top.n)), rival = cand.find(c => c.n !== top.n && !top.n.includes(c.n) && top.s - c.s < .8); if (!agree && (top.l.same === false || top.l.low < .55 || rival || (bankCard(top.n) === '' && /^[345]/.test(top.n) && top.n.length === 16 && /visa|mastercard|american express|debit/i.test(all)))) out.check.push('number'); }
-  else if (pay && /^\d{10,}$/.test(pay.text)) out.number = pay.text;
+  cand.sort((a, b) => b.s - a.s); const top = cand.find(c => !junk(c.n, c.named, c.l)); /* the rack barcode's number is never the card number, even if it is all there is */
+  if (top) {
+    const twin = scans.find(c => nearly(c.text, top.n)); if (twin) top.n = twin.text; /* a barcode checks its own digits, so it settles any misread */
+    out.number = top.n; out.named = !!top.named; out.proof.number = proofOf(top.l); const agree = scans.some(c => c.text.includes(top.n)), rival = cand.find(c => c.n !== top.n && !top.n.includes(c.n) && !junk(c.n, c.named, c.l) && top.s - c.s < .8);
+    if (!agree && (top.l.same === false || top.l.low < .55 || rival || (!top.named && scans.length) || (bankCard(top.n) === '' && /^[345]/.test(top.n) && top.n.length === 16 && /visa|mastercard|american express|debit/i.test(all)))) out.check.push('number');
+  } else { const c = scans.find(c => /^\d{10,}$/.test(c.text) && !shelfCode(c.text, '', all)); if (c) out.number = c.text; }
+  const good = scans.filter(c => !shelfCode(c.text, out.number, all)), pay = good.find(c => out.number && c.text.includes(out.number)) || good[0], rack = scans.find(c => !good.includes(c));
 
   /* PIN, also printed as security code, access number, CSC, CVV, EAN and so on */
   const bank = bankCard(out.number), digits = b => digitish(b.text).replace(/\D/g, ''), short = b => { const t = digitish(b.text).trim(), d = t.replace(/\D/g, ''); return /^[^\w]*\d[\d\s\-]*[^\w]*$/.test(t) && d.length >= 3 && d.length <= 10 && !/[\/$%]/.test(t) && !out.number?.includes(d) && !PHONE.test(t); };
@@ -97,13 +124,16 @@ function understand(sides, codes) {
   /* store */
   if (bank) out.brand = BRANDS.find(b => b.name.startsWith(bank));
   else {
-    const flat = L.map(l => ({ l, s: ' ' + l.text.toLowerCase().replace(/['’`]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ') + ' ' })); let hit = null; const joined = sides.map((s, i) => norm(flat.filter(f => f.l.side === i).sort((a, b) => a.l.cy - b.l.cy).map(f => f.s).join('')));
+    const flat = L.map(l => ({ l, s: ' ' + l.text.toLowerCase().replace(/['’`]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ') + ' ' })); const hits = [], backSide = (out.proof.pin || out.proof.number)?.side; const joined = sides.map((s, i) => norm(flat.filter(f => f.l.side === i).sort((a, b) => a.l.cy - b.l.cy).map(f => f.s).join('')));
     for (const b of BRANDS) {
-      if (b.cats.includes('anywhere')) continue; const w = ' ' + b.name.toLowerCase().replace(/['’]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ', bare = w.replace(/^ the /, ' '); let s = 0;
-      for (const f of flat) if (f.s.includes(w) || (bare.length > 5 && f.s.includes(bare))) s = Math.max(s, 3 + Math.min(4, f.l.h / 22) - Math.max(0, f.s.length - w.length) / 14);
+      if (b.cats.includes('anywhere')) continue; const w = ' ' + b.name.toLowerCase().replace(/['’]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ', bare = w.replace(/^ the /, ' '), stem = b.site ? base(b.site).split('.')[0] : ''; let s = 0, spot = null;
+      for (const f of flat) { const alone = stem.length > 4 && f.s.replace(/ /g, '') === stem; if (!alone && !f.s.includes(w) && !(bare.length > 5 && f.s.includes(bare))) continue; const v = 3 + Math.min(4, f.l.h / 22) - (alone ? 0 : Math.max(0, f.s.length - w.length) / 14) + (sides.length > 1 && backSide != null && f.l.side !== backSide ? 3 : 0); if (v > s) { s = v; spot = f.l; } }
       if (!s && norm(b.name).length > 6 && joined.some(j => j.includes(norm(b.name)))) s = 3.5; if (b.site && urls.some(u => base(u[0]) === base(b.site))) s += 4;
-      if (s > 1.5 && (!hit || s > hit.s || (s === hit.s && b.name.length > hit.b.name.length))) hit = { s, b };
+      if (s > 1.5) hits.push({ s, b, spot });
     }
+    hits.sort((x, y) => y.s - x.s || y.b.name.length - x.b.name.length); let hit = hits[0];
+    /* a card that works at several restaurants lists all their logos in a row: the first one is the card's own */
+    if (hit?.spot) { const row = hits.filter(x => x.spot && x.s > hit.s - 2.5 && x.spot.side === hit.spot.side && x.spot !== hit.spot && Math.abs(x.spot.cy - hit.spot.cy) < Math.max(x.spot.h, hit.spot.h) * 1.4 && x.spot.right < hit.spot.x && !x.b.name.includes(hit.b.name)); if (row.length && hit.s < 6) { hit = row.sort((x, y) => x.spot.x - y.spot.x)[0]; out.proof.name = proofOf(hit.spot); out.check.push('name'); } }
     if (hit) out.brand = hit.b;
     else {
       const dull = /gift|card|certificate|voucher|thank|happy|birthday|congrat|enjoy|merry|christmas|holiday|www|\.com|\$|\d{3}|balance|expires|visit|terms|valid|redeem|for you|with love/i, t = L.filter(l => /[a-z]{2}/i.test(l.text) && l.text.length < 32 && !dull.test(l.text)).sort((a, b) => b.h * b.conf - a.h * a.conf)[0];
@@ -113,7 +143,7 @@ function understand(sides, codes) {
   }
   const bu = urls.find(u => out.brand?.site && base(u[0]) === base(out.brand.site) && /balance|gift/i.test(u[0] + u[1])) || (bank && urls.find(u => /balance|gift|prepaid|card/.test(u[0]))); if (bu) out.checkUrl = 'https://' + bu[0] + bu[1].replace(/[.]+$/, '');
   out.back = sides.map((s, i) => (out.proof.number?.side === i && !bank ? 3 : 0) + (out.proof.pin?.side === i ? 3 : 0) + (s?.lines || []).length * .1 + (codes.some(c => c.side === i) ? 3 : 0));
-  if (pay) out.code = { format: pay.format, text: pay.text };
+  if (pay) out.code = { format: pay.format, text: pay.text }; if (rack) out.spare = { format: rack.format, text: rack.text };
   return out;
 }
 
@@ -163,7 +193,7 @@ async function readPhotos(shots, known, say) {
   for (const [i, cv] of shots.entries()) { say(i ? 'Reading the other side' : 'Reading the card'); try { const r = await AI.read(cv); sides[i] = r; cvs[i] = turned(cv, r.quarter); } catch (e) { console.warn(e); failed = true; sides[i] = { lines: [] }; } }
   say('Working out the best way to use it');
   let o = understand(sides, codes); const text = sides.flatMap(s => s.lines || []).map(l => l.text).join(' ');
-  if (!failed && (!o.number || (/\b(visa|mastercard|american express|debit)\b/i.test(text) && !bankCard(o.number)))) { say('Taking a closer look'); for (const [i, cv] of shots.entries()) try { const b = await AI.read(bolder(cv)); if ((b.quarter || 0) === (sides[i].quarter || 0)) sides[i] = { ...sides[i], lines: mergeLines(sides[i].lines || [], b.lines || []) }; } catch (e) { console.warn(e); } o = understand(sides, codes); }
+  if (!failed && (!o.number || (o.spare && !o.named) || (/\b(visa|mastercard|american express|debit)\b/i.test(text) && !bankCard(o.number)))) { say('Taking a closer look'); for (const [i, cv] of shots.entries()) try { const b = await AI.read(bolder(cv)); if ((b.quarter || 0) === (sides[i].quarter || 0)) sides[i] = { ...sides[i], lines: mergeLines(sides[i].lines || [], b.lines || []) }; } catch (e) { console.warn(e); } o = understand(sides, codes); }
   o.failed = failed; o.crops = {};
   for (const [k, p] of Object.entries(o.proof)) o.crops[k] = cropOf(cvs[p.side], p);
   const b = shots.length > 1 ? (o.back[1] >= o.back[0] ? 1 : 0) : o.back[0] >= 3 ? 0 : -1; o.pics = {}; /* works out which photo is the back */

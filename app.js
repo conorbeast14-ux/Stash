@@ -2,7 +2,7 @@
 /* Stash: a private gift card wallet. No server, no accounts, no tracking.
    Everything is encrypted on this device before it is saved. */
 
-const VERSION = '3.1.0';
+const VERSION = '3.2.0';
 const DEMO_ONLY = document.documentElement.hasAttribute('data-demo');
 
 /* ---------- small helpers ---------- */
@@ -373,7 +373,7 @@ async function toCanvas(file, max) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function codesInCanvas(full) {
-  const all = [], big = Math.max(full.width, full.height), add = l => l.forEach(x => all.some(a => a.text === x.text) || all.push(x)), paid = () => all.some(x => !RETAIL.has(x.format));
+  const all = [], big = Math.max(full.width, full.height), add = l => l.forEach(x => all.some(a => a.text === x.text) || all.push(x)), paid = () => all.some(x => !RETAIL.has(x.format) && !isLink(x) && !shelfCode(x.text)); /* a rack barcode or web link doesn't end the search */
   for (const max of [2200, 1300, 750]) {
     if (max !== 2200 && max >= big) continue; const k = Math.min(1, max / big), c = k === 1 ? full : h('canvas', { width: Math.round(full.width * k), height: Math.round(full.height * k) }), g = c.getContext('2d', { willReadFrequently: true }); if (c !== full) g.drawImage(full, 0, 0, c.width, c.height);
     add(await readCodes(g.getImageData(0, 0, c.width, c.height)));
@@ -498,6 +498,7 @@ function copyTiles(c, first_) {
 }
 const VISA_PAGES = [['balance.vanillagift.com', 'https://balance.vanillagift.com/'], ['giftcardmall.com/mygift', 'https://www.giftcardmall.com/mygift'], ['mycardwallet.com', 'https://www.mycardwallet.com/']];
 function balanceSheet(c, away, got, gotBox, sure = true) {
+  if (!away && got == null && wrongNum(c)) return recheck([c], balanceSheet); /* never send a store the wrong number */
   if (V.fill?.push) homeAddress();
   const mine = () => cardBy(c.id) || c, back_ = away; let filling = false, wrong = 0;
   sheet((l, box) => {
@@ -605,6 +606,33 @@ function fillSetup(c) {
       F.on && fresh && h('div', { class: 'btns' }, all && c && btn('Back to the check', finish, 'pri'), btn('Practice run', practice, '', 'bolt'), h('div', { class: 'row2' }, btn('Connect again', connect, 'txt'), btn('Reinstall helper', install, 'txt'))),
       F.on && btn('Turn off autofill', () => { navigator.serviceWorker?.ready.then(r => r.pushManager?.getSubscription()).then(s => s?.unsubscribe()).catch(() => {}); V.fill = null; V.boxes = []; save(); collect(); l.close(); redraw(); toast('Autofill is off. You can delete the helper in Userscripts.'); }, 'txt bad')];
   }, () => { pickerOpen = 0; });
+}
+/* ---------- fixing numbers saved by an older scanner ---------- */
+const wrongNum = c => !c.used && shelfCode(c.number);
+/* cards whose number was taken from the barcode, so the printed one may be different */
+const doubtful = () => V.cards.filter(c => !c.used && (wrongNum(c) || (!c.vetted && c.number && c.code && !c.code.made && c.code.text === c.number && (c.front || c.back))));
+function recheck(list, then) {
+  let stop = false;
+  sheet((l, box) => {
+    const at_ = h('p', { class: 'dim', role: 'status' }, 'Getting the reader ready'), bar_ = h('i'), fixes = [], lost = []; let down = false;
+    (async () => {
+      for (const [i, c] of list.entries()) {
+        at_.textContent = list.length > 1 ? `${c.name}, ${i + 1} of ${list.length}` : `Reading your ${c.name} photo again`; bar_.style.transform = `scaleX(${(i + .4) / list.length})`; let o = null;
+        try { const shots = []; for (const id of [c.front, c.back]) { const b = id && await Photos.bytes(id); if (b) shots.push(await toCanvas(new Blob([b], { type: 'image/jpeg' }), 1800)); } if (shots.length) o = await readPhotos(shots, null, () => {}); } catch (e) { console.warn(e); }
+        if (stop || !V) return; if (o?.failed) down = true;
+        else if (o?.number && o.number !== c.number && (o.named || wrongNum(c))) fixes.push({ c, o }); else if (wrongNum(c)) lost.push(c); else { const k = cardBy(c.id); if (k) k.vetted = 1; }
+      }
+      if (stop || !V) return; save(); const put = () => {
+        const was = fixes.map(f => clone(cardBy(f.c.id) || f.c)); for (const { c, o } of fixes) { const k = cardBy(c.id); if (!k) continue; k.number = o.number; k.pin ||= o.pin || ''; k.vetted = 1; if (k.code && shelfCode(k.code.text, o.number)) { k.spare = k.code; k.code = null; } if (!k.code && o.code) k.code = o.code; }
+        l.close(); changed(); redraw(); toast(fixes.length === 1 ? `${fixes[0].c.name} number fixed` : `${fixes.length} numbers fixed`, 'Undo', () => { for (const w of was) { const i = V.cards.findIndex(c => c.id === w.id); if (i >= 0) V.cards[i] = w; } changed(); redraw(); }); if (then && fixes.length === 1) setTimeout(() => V && then(cardBy(fixes[0].c.id)), 480); };
+      swapSheet(box, [h('h2', null, fixes.length ? 'Found the right number' + (fixes.length > 1 ? 's' : '') : lost.length ? "Couldn't read the number" : down ? "The reader didn't load" : 'Your numbers are right'),
+        h('p', { class: 'dim' }, fixes.length ? 'Make sure it matches the picture.' : lost.length ? 'Open the card and type the number printed next to "Card number" or "Card #".' : down ? 'It needs a connection the first time. Try again in a minute.' : 'Every one matches what is printed on the card.'),
+        ...fixes.map(({ c, o }) => h('div', { class: 'fixd' }, h('b', null, c.name), o.crops.number && closeUp(o.crops.number, 'Close-up from your photo'), h('span', { class: 'num' }, spaced(o.number)), h('small', { class: 'dim' }, `Replaces the one ending in ${c.number.slice(-4)}`))),
+        lost.length ? h('div', { class: 'list' }, lost.map(c => li(c.name, { sub: 'Tap to type it in', icon: 'edit', on: () => { l.close(); editCard(cardBy(c.id)); } }))) : null,
+        h('div', { class: 'btns' }, fixes.length ? btn(fixes.length > 1 ? `Fix ${fixes.length} cards` : 'Use this number', put, 'pri', 'check') : null, btn(fixes.length ? 'Not now' : 'Done', () => { l.close(); redraw(); }, fixes.length ? 'txt' : 'pri'))]);
+    })();
+    return [h('h2', null, 'Checking the number'), at_, h('div', { class: 'meter wide' }, bar_), h('div', { class: 'btns' }, btn('Cancel', () => l.close(), 'txt'))];
+  }, () => { stop = true; });
 }
 /* ---------- can this barcode be trusted? ---------- */
 /* A barcode read off the card is an exact copy. One made from the card number is a good guess until a register has accepted it,
@@ -870,6 +898,8 @@ function drawResults() {
     if (p && !p.used) out.push(h('button', { class: 'strip', onclick: () => amountSheet(p, 'spend') }, pocket(p), h('span', null, h('b', null, `Did you use your ${p.name} card?`), h('span', { class: 'dim sm' }, 'Tap to update the balance')), h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); V.pending = null; save(); redraw(); } }, ic('x'))));
     const chk = V.checking && Date.now() - V.checking.t < DAY && cardBy(V.checking.id);
     if (chk) out.push(h('button', { class: 'strip', onclick: () => balanceSheet(chk, true) }, pocket(chk), h('span', null, h('b', null, `Finish checking ${chk.name}`), h('span', { class: 'dim sm' }, 'Add the balance you found')), h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); V.checking = null; save(); redraw(); } }, ic('x'))));
+    const off = doubtful(), bad = off.filter(wrongNum).length;
+    if (off.length && !demo) out.push(h('button', { class: 'strip', onclick: () => recheck(off) }, h('i', { class: 'dot warm' }, ic('search')), h('span', null, h('b', null, bad ? (off.length === 1 ? `Your ${off[0].name} number is wrong` : `Fix ${plural(off.length, 'card number')}`) : `Double-check ${plural(off.length, 'card number')}`), h('span', { class: 'dim sm' }, 'An older scan could grab the wrong one. Tap to fix it.')), bad ? ic('chev') : h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); for (const c of off) c.vetted = 1; save(); redraw(); } }, ic('x'))));
     const loose = V.cards.filter(c => !c.used && c.created > V.backupAt).length, quietly = (V.snooze || 0) > Date.now(), later = e => { e.stopPropagation(); V.snooze = Date.now() + 4 * DAY; save(); redraw(); }, no = h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Remind me later', onclick: later }, ic('x'));
     if (!demo && !quietly && loose) out.push(h('button', { class: 'strip slim', onclick: backupSheet }, h('i', { class: 'dot warm' }, ic('shield')), h('span', null, loose === 1 ? "1 card isn't backed up" : `${loose} cards aren't backed up`), no));
     else if (!demo && !quietly && meta && !meta.rec) out.push(h('button', { class: 'strip slim', onclick: setRecovery }, h('i', { class: 'dot warm' }, ic('key')), h('span', null, 'Save a key in case you forget your passcode'), no));
@@ -1047,7 +1077,7 @@ function checkout(c, step) {
   const wake = () => navigator.wakeLock?.request('screen').then(w => wl = w).catch(() => {});
   const vis = () => document.visibilityState === 'visible' && wake();
   if (!step?.show) { V.pending = { id: c.id, t: Date.now() }; save(); } wake(); document.addEventListener('visibilitychange', vis);
-  const zone = h('div', { class: 'zone' }), way = routeOf(c), bare = !c.code && !c.number && !c.front && !c.back, tip = h('p', { class: 'tip' }, bare ? 'Pay with the plastic card, then tap below.' : { scan: "Turn your brightness all the way up. If it won't scan, read them the number.", pay: 'Tap the number to copy it for online checkout. To tap in a store, add this card to Apple Wallet.', redeem: 'Tap the code to copy it, then redeem it in their app or website.', number: 'Read the cashier this number. Tap it to copy.', photo: 'Show the cashier this photo.' }[way]);
+  const zone = h('div', { class: 'zone' }), way = routeOf(c), bare = !c.code && !c.number && !c.front && !c.back, tip = h('p', { class: 'tip' }, bare ? 'Pay with the plastic card, then tap below.' : { scan: "Turn your brightness all the way up. If it won't scan, read them the number.", pay: 'Tap the number to copy it for online checkout. To tap in a store, add this card to Apple Wallet.', redeem: 'Tap the code to copy it, then redeem it in their app or website.', number: 'Read the cashier this number. Tap it to copy.', app: `In the store, ${c.name} only takes the plastic card. Without it, add this number and PIN to the ${c.name} app, then order ahead and pick it up.`, photo: 'Show the cashier this photo.' }[way]);
   if (!c.code && c.number) zone.append(h('button', { class: 'digits num big', 'aria-label': 'Copy card number', onclick: () => copy(c.number, 'Number') }, /^\d{12,}$/.test(c.number) ? c.number.match(/.{1,4}/g).map(g => h('span', null, g)) : c.number));
   const slot = h('div', { class: 'slot' }); if (!c.code && c.number) zone.append(slot);
   /* photos can show the PIN, so they only come up when you ask */
@@ -1066,7 +1096,7 @@ function checkout(c, step) {
     step?.charge && h('p', { class: 'charge' }, step.label && h('span', null, step.label), 'Charge ', h('b', { class: 'num' }, money(step.charge))),
     zone, c.code && c.number && h('button', { class: 'digits num', 'aria-label': 'Copy card number', onclick: () => copy(c.number, 'Number') }, spaced(c.number)),
     h('div', { class: 'meta' }, h('div', null, h('small', null, 'Balance'), h('b', { class: 'num' }, amtOf(c))), c.pin && (() => { let on = false; const b = h('b', { class: 'num' }, '••••'); return h('button', { onclick: () => { on = !on; b.textContent = on ? c.pin : '••••'; } }, h('small', null, (way === 'pay' ? 'Code' : 'PIN') + ', tap to show'), b); })(), way === 'pay' && c.expiry && h('div', null, h('small', null, 'Valid thru'), h('b', { class: 'num' }, c.expiry.slice(5, 7) + '/' + c.expiry.slice(2, 4)))),
-    tip, h('div', { class: 'asks' }, way === 'number' && trust(c).k !== 'failed' && tryB, !c.code && c.number && (c.back || c.front) && picB), asked,
+    tip, h('div', { class: 'asks' }, way === 'number' && trust(c).k !== 'failed' && tryB, way === 'app' && h('button', { class: 'btn ghostb', onclick: () => { navigator.clipboard?.writeText(c.number).catch(() => {}); pickerOpen = Date.now(); openSafari(INAPP[norm(c.name)]); } }, ic('link'), `Copy and open ${c.name}`), !c.code && c.number && (c.back || c.front) && picB), asked,
     btn(step?.show ? 'Done' : step?.more ? 'Paid, next card' : 'Done paying', () => done(!step?.show))
   ], () => { wl?.release?.().catch(() => {}); document.removeEventListener('visibilitychange', vis); removeEventListener('resize', paint); }, 'modal');
   const done = ask => { l.close(); redraw(); if (!ask) step?.stop?.(); if (ask) setTimeout(() => V && !layers.some(x => x.kind === 'sheet') && amountSheet(cardBy(c.id) || c, 'spend', step), 240); };
@@ -1207,7 +1237,7 @@ function smartScan(top) {
     const track = stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {}; if (caps.torch) torchB.classList.remove('hide'); if (caps.focusMode?.includes?.('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     (async () => { while (!stop) { if (!busy && video.videoWidth) try { look(); } catch (e) { console.error(e); } await new Promise(r => setTimeout(r, 85)); } })();
     while (!stop && !known) { /* keep an eye out for a barcode the whole time */
-      if (!busy && video.videoWidth && !frame.classList.contains('locking')) try { const c = grab(.02, 1200); for (const x of await readCodes(c.getContext('2d').getImageData(0, 0, c.width, c.height))) { if (RETAIL.has(x.format)) continue; const id = x.format + x.text, n = (seen.get(id) || 0) + 1; seen.set(id, n); if (n >= (SQUARE.has(x.format) || x.format === 'PDF417' ? 1 : 2) && !known) { known = x; chip.lastChild.textContent = 'Barcode found'; chip.classList.remove('hide'); glide(chip, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'translate3d(0,10px,0)' }, sp: SPRING.pop }); } } } catch (e) { console.error(e); }
+      if (!busy && video.videoWidth && !frame.classList.contains('locking')) try { const c = grab(.02, 1200); for (const x of await readCodes(c.getContext('2d').getImageData(0, 0, c.width, c.height))) { if (RETAIL.has(x.format) || isLink(x)) continue; const id = x.format + x.text, n = (seen.get(id) || 0) + 1; seen.set(id, n); if (n >= (SQUARE.has(x.format) || x.format === 'PDF417' ? 1 : 2) && !known) { known = x; chip.lastChild.textContent = 'Barcode found'; chip.classList.remove('hide'); glide(chip, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: 'translate3d(0,10px,0)' }, sp: SPRING.pop }); } } } catch (e) { console.error(e); }
       await new Promise(r => setTimeout(r, 160));
     }
   })();
@@ -1223,8 +1253,8 @@ function dupe(d) { return V.cards.find(c => c.id !== d.id && ((d.number && c.num
 function editCard(card, seed = {}, resume) {
   const isNew = !card, d = resume || (card ? clone(card) : { id: uid(), name: '', cats: [], also: '', balance: 0, start: 0, number: '', pin: '', code: null, expiry: '', notes: '', color: '#3b3d42', foil: '', created: Date.now(), lastUsed: 0, tx: [], places: [], used: false, fav: false, alert: false, checkUrl: '', site: '', logo: null, front: null, back: null, phone: '' });
   const smart = !resume && seed.smart, pending = [];
-  if (smart) { if (smart.brand) useBrand(smart.brand); else { d.name = smart.name || ''; if (smart.color) d.color = smart.color; } for (const k of ['number', 'pin', 'balance', 'expiry', 'checkUrl', 'phone', 'code']) if (smart[k]) d[k] = smart[k]; if (smart.site) d.site = smart.site; if (smart.places?.length) d.places = smart.places; }
-  if (!resume && isNew) { if (seed.code) { d.code = seed.code; if (/^\d{10,}$/.test(seed.code.text) && !RETAIL.has(seed.code.format)) d.number = seed.code.text; } if (seed.number) d.number = seed.number; if (seed.pin) d.pin = seed.pin; if (seed.balance) d.balance = seed.balance; if (seed.brand) useBrand(seed.brand); }
+  if (smart) { if (smart.brand) useBrand(smart.brand); else { d.name = smart.name || ''; if (smart.color) d.color = smart.color; } for (const k of ['number', 'pin', 'balance', 'expiry', 'checkUrl', 'phone', 'code', 'spare']) if (smart[k]) d[k] = smart[k]; if (smart.site) d.site = smart.site; if (smart.places?.length) d.places = smart.places; }
+  if (!resume && isNew) { if (seed.code) { d.code = seed.code; if (/^\d{10,}$/.test(seed.code.text) && !RETAIL.has(seed.code.format) && !shelfCode(seed.code.text)) d.number = seed.code.text; } if (seed.number) d.number = seed.number; if (seed.pin) d.pin = seed.pin; if (seed.balance) d.balance = seed.balance; if (seed.brand) useBrand(seed.brand); }
   function useBrand(b) { d.name = b.name; d.site = ''; d.color = b.color; d.cats = [...b.cats]; d.also = b.also; }
   const F = (label, input, hint) => h('label', { class: 'field' }, h('span', null, label), input, hint && h('small', null, hint));
   const T = (k, props) => h('input', { type: 'text', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', value: d[k], oninput: e => { d[k] = e.target.value; prev(); }, ...props });
@@ -1239,7 +1269,8 @@ function editCard(card, seed = {}, resume) {
   const drawColors = () => colors.replaceChildren(...[...new Set([d.color, ...COLORS])].slice(0, 13).map(c => h('button', { type: 'button', style: { background: c }, 'aria-label': 'Color ' + c, 'aria-pressed': String(d.color === c), onclick: e => { d.color = c; for (const b of colors.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); prev(); } })));
   const drawChips = () => chips.replaceChildren(...Object.entries(CATS).map(([k, t]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d.cats.includes(k)), onclick: e => { const i = d.cats.indexOf(k); i < 0 ? d.cats.push(k) : d.cats.splice(i, 1); e.currentTarget.setAttribute('aria-pressed', String(i < 0)); } }, t)));
   const drawCodeBox = async () => {
-    if (!d.code) return codeBox.replaceChildren(h('div', { class: 'row2' }, btn('Scan barcode', () => scanner(c => { d.code = c; if (!d.number && /^\d{10,}$/.test(c.text) && !RETAIL.has(c.format)) { d.number = c.text; num.value = c.text; } drawCodeBox(); prev(); }), '', 'scan'), btn('Make one', () => makeCode(d, drawCodeBox), '', 'edit')));
+    if (!d.code) return codeBox.replaceChildren(h('div', { class: 'row2' }, btn('Scan barcode', () => scanner(c => { if (shelfCode(c.text, d.number)) { d.spare = c; drawCodeBox(); return toast("That barcode is only for selling the card. It won't pay."); } d.code = c; if (!d.number && /^\d{10,}$/.test(c.text) && !RETAIL.has(c.format)) { d.number = c.text; num.value = c.text; } drawCodeBox(); prev(); }), '', 'scan'), btn('Make one', () => makeCode(d, drawCodeBox), '', 'edit')),
+      ...(d.spare ? [h('p', { class: 'dim sm', style: { margin: '10px 2px 0' } }, `The barcode on this card, ending in ${d.spare.text.slice(-4)}, is the one stores scan to sell it. It doesn't pay, so Stash left it out. `, h('button', { type: 'button', class: 'inl', onclick: () => { d.code = d.spare; d.spare = null; drawCodeBox(); prev(); } }, 'Use it anyway'))] : []));
     const img = h('div', { class: 'code' }), note = h('small', { class: 'dim', style: { display: 'block', margin: '8px 2px 0' } }, `${FORMATS[d.code.format]}, ${d.code.text}`); codeBox.replaceChildren(img, note, h('div', { class: 'row2', style: { marginTop: '10px' } }, btn('Scan again', () => scanner(c => { d.code = c; drawCodeBox(); prev(); })), btn('Remove', () => { d.code = null; drawCodeBox(); prev(); }, 'bad')));
     const cd = d.code;
     try { const x = await drawCode(cd); img.append(codeImg(x, Math.min(310, (img.clientWidth || 340) - 32), SQUARE.has(cd.format) ? 170 : 90)); const ok = await selfCheck(cd); note.textContent = ok ? 'Checked. This copy scans the same as the original.' : "This copy doesn't read back exactly. Add a photo of the card as a backup."; note.className = ok ? 'good' : 'warn'; } catch { img.append("Couldn't draw this one. Add a photo of the card instead."); }
@@ -1272,7 +1303,7 @@ function editCard(card, seed = {}, resume) {
     if (d.checkUrl) { try { const u = new URL(/^https?:/.test(d.checkUrl) ? d.checkUrl : 'https://' + d.checkUrl); if (!/^https?:$/.test(u.protocol)) throw 0; d.checkUrl = u.href; } catch { err.textContent = "That balance page link doesn't look right."; return; } }
     if (d.site) { const s = hostOf(d.site); if (!s) { err.textContent = "That store website doesn't look right. Try something like target.com."; return; } d.site = s; }
     const twin = dupe(d); if (twin && !force) return confirmSheet('You already have this card', `It matches your ${twin.name} card with ${money(twin.balance)}.`, 'Save it anyway', () => commit(true), false);
-    delete d._bal; saved = true;
+    delete d._bal; d.vetted = 1; saved = true;
     if (isNew) { d.balance = v || 0; d.start = cond === 'used' && printed > d.balance ? printed : d.balance; if (!d.unsure) { delete d.unsure; d.checked = Date.now(); } V.cards.push(d); }
     else { if (v !== card.balance) { d.tx.unshift({ id: uid(), t: Date.now(), type: 'set', amt: v - card.balance, bal: v, note: '' }); d.balance = v || 0; d.used = v <= 0; d.checked = Date.now(); delete d.unsure; } V.cards[V.cards.findIndex(c => c.id === d.id)] = d; }
     draft = null; changed().then(() => Photos.sweep());
@@ -1299,7 +1330,7 @@ function editCard(card, seed = {}, resume) {
 function makeCode(d, done) {
   sheet(l => { let f = 'Code128', t = d.number || ''; const box = h('div', { class: 'code', style: { marginTop: '16px', minHeight: '110px', alignContent: 'center' } }), use = btn('Use this barcode', () => { d.code = { format: f, text: t, made: true }; l.close(); done(); }, 'pri');
     const draw = async () => { use.disabled = true; if (!t) return box.replaceChildren('Type the number first'); try { const x = await drawCode({ format: f, text: t }); box.replaceChildren(codeImg(x, 280, 80)); use.disabled = false; } catch { box.replaceChildren("That number doesn't fit this type"); } }; draw();
-    return [h('h2', null, 'Make a barcode'), h('p', { class: 'dim' }, "Only do this if the card has no barcode to scan. Stash will help you find out if it works at the register."), h('label', { class: 'field' }, h('span', null, 'Number'), h('input', { id: 'mk-n', type: 'text', autocomplete: 'off', value: t, oninput: e => { t = e.target.value.replace(/\s/g, ''); draw(); } })), h('label', { class: 'field' }, h('span', null, 'Type'), h('select', { id: 'mk-f', onchange: e => { f = e.target.value; draw(); } }, Object.entries(FORMATS).map(([k, v]) => h('option', { value: k }, v)))), box, h('div', { class: 'btns' }, use, btn('Cancel', () => l.close(), 'txt'))]; });
+    return [h('h2', null, 'Make a barcode'), h('p', { class: INAPP[norm(d.name)] ? 'warn' : 'dim' }, INAPP[norm(d.name)] ? `${d.name} registers don't take a homemade barcode. Use the plastic card, or add the number to their app.` : "Only do this if the card has no barcode to scan. Stash will help you find out if it works at the register."), h('label', { class: 'field' }, h('span', null, 'Number'), h('input', { id: 'mk-n', type: 'text', autocomplete: 'off', value: t, oninput: e => { t = e.target.value.replace(/\s/g, ''); draw(); } })), h('label', { class: 'field' }, h('span', null, 'Type'), h('select', { id: 'mk-f', onchange: e => { f = e.target.value; draw(); } }, Object.entries(FORMATS).map(([k, v]) => h('option', { value: k }, v)))), box, h('div', { class: 'btns' }, use, btn('Cancel', () => l.close(), 'txt'))]; });
 }
 function afterAdd(c) {
   if (c.cats.includes('anywhere')) return toast(`${c.name} added`);
@@ -1484,7 +1515,7 @@ async function rawKey(pass) {
 }
 async function enter(raw) {
   key = await vaultKey(raw); raw.fill(0); const box = await DB.get('kv', 'vault'), v = box ? JSON.parse(td.decode(await open_(key, box))) : freshVault();
-  V = { ...freshVault(), ...v, settings: { ...SETTINGS, ...v.settings } }; first = true; shown = null; lockHide(); redraw(); updateBadge(); sharpenLogos(); setTimeout(checkMail, 350); collect(); resumeCall(); back_at = Date.now(); setTimeout(cacheReader, 6000); if (V.settings.near) refreshNear();
+  V = { ...freshVault(), ...v, settings: { ...SETTINGS, ...v.settings } }; for (const c of V.cards) if (c.code?.made && INAPP[norm(c.name)]) c.code = null; /* made barcodes don't work at these stores */ first = true; shown = null; lockHide(); redraw(); updateBadge(); sharpenLogos(); setTimeout(checkMail, 350); collect(); resumeCall(); back_at = Date.now(); setTimeout(cacheReader, 6000); if (V.settings.near) refreshNear();
   if (draft) { const d = draft; draft = null; editCard(d.isNew ? null : cardBy(d.d.id), {}, d.d); }
 }
 /* Saves the card reader to the phone once, so smart scan works with no signal. */
