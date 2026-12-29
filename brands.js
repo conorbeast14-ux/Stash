@@ -207,7 +207,7 @@ const BALANCE = {
   'Target': 'https://www.target.com/guest/gift-card-balance', 'Walmart': 'https://www.walmart.com/account/giftcards/balance', 'The Home Depot': 'https://www.homedepot.com/gift-cards/balance', "Lowe's": 'https://wbiprod.storedvalue.com/wbir/clients/lowes', 'Best Buy': 'https://www.bestbuy.com/gift-card-balance',
   "Dick's Sporting Goods": 'https://www.dickssportinggoods.com/s/gift-cards', 'Golf Galaxy': 'https://www.golfgalaxy.com/s/gift-cards', 'Nike': 'https://www.nike.com/orders/gift-card-lookup', 'Foot Locker': 'https://www.footlocker.com/giftcards/checkbalance.html', 'DSW': 'https://giftcards.dsw.com/checkbalance', 'REI': 'https://www.rei.com/gift-card/balance',
   "Macy's": 'https://www.macys.com/account/giftcardbalance', "Bloomingdale's": 'https://www.bloomingdales.com/account/giftcardbalance', 'Nordstrom': 'https://www.nordstrom.com/nordstrom-gift-cards', "Kohl's": 'https://www.kohls.com/giftcard/gift_card_check_balance.jsp', 'TJ Maxx': 'https://wbiprod.storedvalue.com/wbir/clients/tjmaxx', 'Marshalls': 'https://wbiprod.storedvalue.com/wbir/clients/marshalls', 'HomeGoods': 'https://wbiprod.storedvalue.com/wbir/clients/homegoods',
-  'Sephora': 'https://www.sephora.com/beauty/giftcards', 'Zara': 'https://www.zara.com/us/en/z-zara-card/balance', 'Pottery Barn': 'https://www.potterybarn.com/customer-service/gift-services/svc-balance.html', 'GameStop': 'https://wbiprod.storedvalue.com/wbir/clients/gamestop', 'AMC Theatres': 'https://www.amctheatres.com/gift-cards/check-balance', 'Disney': 'https://www.disneygiftcard.com/checkbalance',
+  'Sephora': 'https://www.sephora.com/beauty/giftcards#checkyourbalance', 'Zara': 'https://www.zara.com/us/en/z-zara-card/balance', 'Pottery Barn': 'https://www.potterybarn.com/customer-service/gift-services/svc-balance.html', 'GameStop': 'https://wbiprod.storedvalue.com/wbir/clients/gamestop', 'AMC Theatres': 'https://www.amctheatres.com/gift-cards/check-balance', 'Disney': 'https://www.disneygiftcard.com/checkbalance',
   'Stop & Shop': 'https://stopandshop.cashstar.com/recipient-experience/balance/', "Chili's": 'https://chilis.wgiftcard.com/rbc/chilis_resp',
   'Starbucks': 'https://www.starbucks.com/gift', "Dunkin'": 'https://www.dunkindonuts.com/gift-card/', 'Panera Bread': 'https://www.panerabread.com/en-us/gift-cards/balance.html', "McDonald's": 'https://merchant.wgiftcard.com/rbc/mcdonalds', 'Olive Garden': 'https://darden.gift.solutions/', 'LongHorn Steakhouse': 'https://darden.gift.solutions/', 'Texas Roadhouse': 'https://www.texasroadhouse.com/gift-cards',
   'Mastercard Gift Card': 'https://balance.mastercardgiftcard.com/', 'American Express Gift Card': 'https://balance.amexgiftcard.com/',
@@ -225,7 +225,7 @@ const BALANCE = {
   "H&M": "https://www2.hm.com/en_us/customer-service/gift-card/check-your-balance.html", "American Eagle": "https://www.ae.com/us/en/x/gift-cards", "Abercrombie & Fitch": "https://www.abercrombie.com/shop/us/help/giftcard-balance-check", "Urban Outfitters": "https://www.urbanoutfitters.com/gift-cards#giftcard-balance",
   "Victoria's Secret": "https://www.victoriassecret.com/us/vs/gift-cards", "Ulta Beauty": "https://www.ulta.com/giftcards", "Bath & Body Works": "https://www.bathandbodyworks.com/giftcards", "JCPenney": "https://www.jcpenney.com/cart/giftcard",
   "Saks Fifth Avenue": "https://www.saksfifthavenue.com/c/content/gift-cards", "Nordstrom Rack": "https://www.nordstrom.com/nordstrom-gift-cards", "Southwest Airlines": "https://www.southwest.com/flight/gift-card/check-balance.html", "Hotels.com": "https://hotels.jigsawbusinesssolutions.com/us/en-us/balance",
-  "Marriott": "https://gifts.marriott.com/"
+  "Marriott": "https://gift-cards.marriott.com/en-us", "Hollister": "https://www.hollisterco.com/shop/us/help/giftcard-balance-check"
 };
 /* Pictures of the real gift cards, from the companies that make them. They load once, then stay on the phone.
    Each row: picture, the color along its top edge, and a little zoom if the picture has a border. */
@@ -274,3 +274,5 @@ const ART = {
   "Dutch Bros": 'g07675065406_1045336 1a3350', "Jamba": 'g07675053096_1020735 398266', "Roblox": 'g07675039975_108607 040506'
 };
 const artUrl = k => k[0] === 't' ? `https://d30s7yzk2az89n.cloudfront.net/images/brands/${k.slice(1)}-1200w-326ppi.png` : `https://www.giftcards.com/content/dam/bhn/live/nam/us/en/catalog-assets/product-images/${k.slice(1).split('_')[0]}/${k.slice(1)}_master.png`;
+/* Automated balance lines, for calling instead. Only numbers confirmed by the store or by several sources; anything else comes from the back of the card. */
+const PHONES = { "Target": '1-800-544-2943', "Walmart": '1-888-537-5503' };

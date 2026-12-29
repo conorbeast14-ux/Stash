@@ -11,11 +11,17 @@ function step(s, target, response, damping, dt = 1 / FPS) {
   for (let i = 0; i < n; i++) { s.v += (k * (target - s.x) - c * s.v) * d; s.x += s.v * d; }
   return s;
 }
-/* Curves iPhone's graphics chip can run on its own, even while the app is busy. The first is the one Apple's sheets use. */
-const SPRING = {
-  screen: { ms: 480, css: 'cubic-bezier(.32,.72,0,1)' }, sheet: { ms: 440, css: 'cubic-bezier(.32,.72,0,1)' },
-  soft: { ms: 520, css: 'cubic-bezier(.22,.7,.1,1)' }, quick: { ms: 260, css: 'cubic-bezier(.3,.5,.2,1)' }, pop: { ms: 380, css: 'cubic-bezier(.3,1.3,.5,1)' }
-};
+/* A real spring, worked out ahead of time and handed to the graphics chip as a curve, so it keeps moving even while the app is busy.
+   response = how quick, damping = how settled (1 never overshoots), v = the speed it starts with, in trips per second. */
+const LINEAR = CSS.supports('transition-timing-function', 'linear(0,1)'), sprung = new Map();
+function spring(response, damping = 1, v = 0) {
+  const id = [response, damping, v.toFixed(1)].join(); if (sprung.has(id)) return sprung.get(id);
+  const s = { x: 0, v }, xs = [0]; for (let i = 0; i < 150; i++) { step(s, 1, response, damping); xs.push(s.x); if (Math.abs(s.x - 1) < .0016 && Math.abs(s.v) < .06) break; }
+  xs[xs.length - 1] = 1; const keep = xs.filter((x, i) => i % 2 === 0 || i === xs.length - 1), n = keep.length - 1;
+  const out = { ms: Math.round((xs.length - 1) * FRAME), css: LINEAR ? `linear(${keep.map((x, i) => i && i < n ? x.toFixed(4) + ' ' + (i / n * 100).toFixed(2) + '%' : x === 0 ? '0' : '1').join(',')})` : 'cubic-bezier(.25,.75,.2,1)' };
+  if (!LINEAR) out.ms = Math.min(out.ms, 520); if (sprung.size > 60) sprung.clear(); sprung.set(id, out); return out;
+}
+const SPRING = { screen: spring(.46), sheet: spring(.42), soft: spring(.5), quick: spring(.26), pop: spring(.36, .72), tab: spring(.4, .82) };
 
 /* Stop whatever is animating on el and report where it was. */
 function hold(el) {
@@ -53,6 +59,19 @@ function roll(from, to, show, ms = 650) {
   const t0 = performance.now(); show(from);
   const tick = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)), v = p === 1 ? to : Math.round(from + (to - from) * (1 - (1 - p) ** 4)); if (show(v) !== false && p < 1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
+}
+/* Numbers change the way a counter does: digits that differ slide out as the new ones slide in, digits that don't stay put. */
+function tick(el, to, up = true) {
+  const from = el.dataset.v ?? el.textContent; el.dataset.v = to; el._roll = null;
+  if (from === to || !el.isConnected || calm.matches || document.visibilityState !== 'visible') { el.textContent = to; return; }
+  const n = Math.max(from.length, to.length), a = from.padStart(n), b = to.padStart(n), d = up ? 1 : -1, all = []; let k = 0;
+  el.replaceChildren(...[...b].map((c, i) => {
+    if (c === a[i]) return c === ' ' ? '' : c;
+    const w = document.createElement('span'), o = document.createElement('span'), e = document.createElement('span'); w.className = 'dg'; o.textContent = a[i]; e.textContent = c; w.append(o, e);
+    all.push([o, e, k++]); return w;
+  }));
+  const run = el._roll = {}, sp = spring(.5, .88);
+  Promise.all(all.flatMap(([o, e, i]) => [glide(o, { transform: `translate3d(0,${-62 * d}%,0)`, opacity: 0 }, { from: { transform: 'none', opacity: 1 }, sp, delay: i * 26 }), glide(e, { transform: 'none', opacity: 1 }, { from: { transform: `translate3d(0,${62 * d}%,0)`, opacity: 0 }, sp, delay: i * 26 })])).then(() => { if (el._roll === run) el.textContent = to; });
 }
 /* Lets buttons show their pressed state on iPhone. */
 document.addEventListener('touchstart', () => {}, { passive: true });

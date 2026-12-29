@@ -2,7 +2,7 @@
 /* Stash: a private gift card wallet. No server, no accounts, no tracking.
    Everything is encrypted on this device before it is saved. */
 
-const VERSION = '2.5.0';
+const VERSION = '3.1.0';
 const DEMO_ONLY = document.documentElement.hasAttribute('data-demo');
 
 /* ---------- small helpers ---------- */
@@ -26,12 +26,12 @@ const spaced = s => /^\d{12,}$/.test(s) ? s.replace(/(\d{4})(?=\d)/g, '$1 ') : s
 const ICONS = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', chev: 'M9 5l7 7-7 7', check: 'M5 12.5l4.5 4.5L19 7.5',
   eye: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', eyeoff: 'M4 4l16 16M9.9 5.8A10 10 0 0 1 12 5.5C18.400 5.500 22 12 22 12a17 17 0 0 1-3 3.700M6.500 7.700A16 16 0 0 0 2 12s3.600 6.500 10 6.500a10 10 0 0 0 4.200-.9M10 10a3 3 0 0 0 4 4',
-  sort: 'M7 5v14M7 19l-3-3M7 19l3-3M17 19V5M17 5l-3 3M17 5l3 3', cards: 'M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM6 4h12M3 12h18', pulse: 'M4 19V11M10 19V5M16 19v-6M21 19H3', bell: 'M6 10a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6zM10 20h4',
+  sort: 'M7 5v14M7 19l-3-3M7 19l3-3M17 19V5M17 5l-3 3M17 5l3 3', cards: 'M3 10.500a2.500 2.500 0 0 1 2.500-2.500h13a2.500 2.500 0 0 1 2.500 2.500v7a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500zM5 5.200h14M7 2.600h10M6.500 16h4', pulse: 'M4 13.500a1 1 0 0 1 1-1h1.500a1 1 0 0 1 1 1V20H4zM10.200 5a1 1 0 0 1 1-1h1.600a1 1 0 0 1 1 1v15h-3.600zM16.500 10a1 1 0 0 1 1-1H19a1 1 0 0 1 1 1v10h-3.500z', bell: 'M6 10a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6zM10 20h4',
   gear: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM8 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M12 8v8M16 8v8',
   copy: 'M9 9h10v11H9zM5 15V4h10', star: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', pin: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', edit: 'M4 20l1-4L16.500 4.500l3 3L8 19z',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', photo: 'M4 6h16v13H4zM4 16l5-5 4 4 3-3 4 4M15.500 9.500h.01', keyb: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8', clip: 'M8 5H6v15h12V5h-2M9 3h6v4H9zM9 12h6M9 16h4', torch: 'M8 3h8v4l-2 4v10h-4V11L8 7zM12 14v2', rotate: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500',
   lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', bolt: 'M13 3L5 13.500h6L10 21l8.500-11H12.500z', phone: 'M6 4h3l1.500 4.500L8.500 10a12 12 0 0 0 5.500 5.500l1.500-2L20 15v3a2 2 0 0 1-2 2C10.500 20 4 13.500 4 6a2 2 0 0 1 2-2z', key: 'M15 4.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM11.800 12.200L4 20M7 17l2.500 2.500', shield: 'M12 3l7.500 3v5.500c0 4.500-3.200 8-7.500 9.500-4.300-1.500-7.500-5-7.500-9.500V6zM8.800 12l2.300 2.300 4.200-4.600', face: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9.500v1M15 9.500v1M12 9.500v3h-1M9 15.500c1.800 1.300 4.200 1.300 6 0', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', down: 'M12 4v11M7.500 11L12 15.500 16.500 11M5 20h14', up: 'M12 15V4M7.500 8.500L12 4l4.500 4.500M5 20h14',
-  warn: 'M12 4l9 16H3zM12 10v4M12 17h.01', link: 'M14 4h6v6M20 4l-9 9M17 14v6H4V7h6', clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 1.500', del: 'M9 6h11v12H9l-5-6zM12.500 9.500l5 5M17.500 9.500l-5 5', share: 'M12 14V3M8 6.500L12 3l4 3.500M7 10H5v11h14V10h-2', dots: 'M6 12h.01M12 12h.01M18 12h.01', bag: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0'
+  minus: 'M5 12h14', adjust: 'M5 9h14M5 15h14', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01', link: 'M14 4h6v6M20 4l-9 9M17 14v6H4V7h6', clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 1.500', del: 'M9 6h11v12H9l-5-6zM12.500 9.500l5 5M17.500 9.500l-5 5', share: 'M12 14V3M8 6.500L12 3l4 3.500M7 10H5v11h14V10h-2', dots: 'M6 12h.01M12 12h.01M18 12h.01', bag: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0'
 };
 function ic(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -157,7 +157,7 @@ function arrive(l) {
 const held = new Set();
 function leave(l, u, how) {
   const { el, kind } = l, gone = () => { el.remove(); l.shade?.remove(); cover(); }; u.style.visibility = '';
-  if (how === 'now') { hold(u); u.style.transform = u.style.opacity = ''; return gone(); }
+  if (how === 'now') { if (l.cardId) { l.settle?.(); heroId = null; for (const b of main.querySelectorAll(`.stack button[data-id="${l.cardId}"]`)) b.style.visibility = ''; } hold(u); u.style.transform = u.style.opacity = ''; return gone(); }
   if (how === 'hold') { const t = setTimeout(() => { held.delete(drop); gone(); }, 750), drop = () => { clearTimeout(t); held.delete(drop); gone(); }; held.add(drop); return; } /* stay put while the next screen covers this one */
   if (kind !== 'sheet') for (const drop of [...held]) drop(); /* and be gone before that one leaves */
   if (kind === 'sheet') { glide(el.firstChild, { opacity: 0 }, { sp: SPRING.sheet }); glide(el.lastChild, { transform: `translate3d(0,${el.lastChild.offsetHeight + 80}px,0)` }, { sp: SPRING.sheet }).then(() => el.remove()); return; }
@@ -235,17 +235,25 @@ function dressed(e, c, a) {
 }
 function face(c, { back, near, bare } = {}) {
   const art = !back && artOf(c); if (art) {
-    const light = lum(art.tone) > .3, e = h('div', { class: 'card pic', style: { '--a': art.tone, '--a0': art.tone + '00', '--ci': light ? '#111111' : '#ffffff' } }, h('div', { class: 'gloss' })), n = near && V.settings.sort === 'smart' && nearest(c), tag = n ? (n.m < 160 ? "You're here" : miles(n.m) + ' away') : c.expiry && daysTo(c.expiry) <= 60 ? 'Exp ' + shortDate(fromYmd(c.expiry)) : '';
-    e._opts = { back, near, bare }; e.append(h('div', { class: 'cap', style: bare ? { opacity: 0 } : null }, h('div', { class: 'r t' }, logoTile(c), h('b', null, c.name || 'Store name'), h('span', { class: 'num' }, c.fav && ic('star'), V.settings.hide ? '••••' : amtOf(c)))), tag && h('span', { class: 'tag' }, tag)); dressed(e, c, art); return e;
+    const light = lum(art.tone) > .3, e = h('div', { class: 'card pic' + (light ? ' pale' : ''), style: { '--a': art.tone, '--a0': art.tone + '00', '--ci': light ? '#0d1220' : '#ffffff' } }), n = near && V.settings.sort === 'smart' && nearest(c), tag = n ? (n.m < 160 ? "You're here" : miles(n.m) + ' away') : c.expiry && daysTo(c.expiry) <= 60 ? 'Exp ' + shortDate(fromYmd(c.expiry)) : '';
+    e._opts = { back, near, bare }; e.append(h('div', { class: 'cap', style: bare ? { opacity: 0 } : null }), h('div', { class: 'gloss' }), h('div', { class: 'cap r t', style: bare ? { opacity: 0 } : null }, logoTile(c), h('b', null, c.name || 'Store name'), h('span', { class: 'num' }, c.fav && ic('star'), V.settings.hide ? '••••' : amtOf(c))), tag && h('span', { class: 'tag' }, tag)); dressed(e, c, art); return e;
   }
   const light = lum(c.color) > .42, ink = light ? '#111111' : '#ffffff';
-  const e = h('div', { class: 'card' + (back ? ' rear' : ''), style: { '--c0': c.color, '--c1': mix(c.color, '#ffffff', light ? .3 : .2), '--c2': mix(c.color, '#000000', light ? .22 : .5), '--ci': ink } },
+  const e = h('div', { class: 'card' + (back ? ' rear' : '') + (light ? ' pale' : ''), style: { '--c0': c.color, '--c1': mix(c.color, '#ffffff', light ? .3 : .2), '--c2': mix(c.color, '#000000', light ? .22 : .5), '--ci': ink } },
     h('div', { class: 'foil', style: { backgroundImage: foil(c.foil || c.name, ink) } }), h('div', { class: 'gloss' }));
   const amount = V && V.settings.hide ? '••••' : amtOf(c), n = near && V && V.settings.sort === 'smart' && nearest(c), away = n && (n.m < 160 ? "You're here" : miles(n.m) + ' away');
   if (back) e.append(h('div', { class: 'mag' }), h('div', { class: 'strip2' }, h('small', null, 'Card number'), h('b', { class: 'num' }, c.number ? spaced(c.number) : c.code?.text || 'Not saved')), h('div', { class: 'r b' }, h('span', null, c.pin ? 'PIN ' : '', c.pin && h('b', { class: 'num' }, c.pin)), h('span', null, c.name)));
   else e.append(h('div', { class: 'r t' }, logoTile(c), h('b', null, c.name || 'Store name'), h('span', { class: 'num' }, c.fav && ic('star'), amount)),
     h('div', { class: 'r b' }, h('span', { class: 'num' }, tail(c)), h('span', null, away || (c.expiry ? 'Exp ' + shortDate(fromYmd(c.expiry)) : ''))));
   return e;
+}
+
+/* The same card, pocket size, for lists. Shows its picture, or its color and logo. */
+function pocket(c) {
+  const a = artOf(c), e = h('i', { class: 'mc', 'aria-hidden': 'true', style: { background: a ? a.tone : c.color } }), plain = () => { e.style.background = c.color; e.replaceChildren(logoTile(c)); };
+  if (!a) { plain(); return e; } const put = src => src ? e.replaceChildren(h('img', { class: 'art', src, alt: '', referrerpolicy: 'no-referrer', style: { scale: String(a.zoom) } })) : plain();
+  if (a.id) { const u = ownPics.get(a.id); u ? put(u) : Photos.url(a.id).then(u => { if (u) ownPics.set(a.id, u); put(u); }); return e; }
+  const p = loadPic(a.url); if (p.done && p.w) put(a.url); else p.wait.then(p => put(p.w ? a.url : '')); return e;
 }
 
 /* ---------- store logos ---------- */
@@ -411,9 +419,12 @@ function applyTx(c, type, amt, note = '', quiet) {
 /* Only the store knows the live number, and nearly every store's page has a "not a robot" step, so no app can ask in the background.
    Stash does the rest: it opens the right page in Safari, types the card in (with the helper from fillSetup), and takes the answer back. */
 const baseOf = u => { try { return new URL(u).hostname.split('.').slice(-2).join('.'); } catch { return ''; } };
-function balanceUrl(c) { const known = BALANCE[brandOf(c)?.name], own = /^https:/.test(c.checkUrl || '') ? c.checkUrl : ''; return own && (c.urlMine || !known || baseOf(own) !== baseOf(known)) ? own : known || own || null; }
+/* The page that worked last time wins, then the built-in one. */
+const pageKey = c => norm(brandOf(c)?.name || c.name || '');
+function balanceUrl(c) { const known = V?.pages?.[pageKey(c)] || BALANCE[brandOf(c)?.name], own = /^https:/.test(c.checkUrl || '') ? c.checkUrl : ''; return own && (c.urlMine || !known || baseOf(own) !== baseOf(known)) ? own : known || own || null; }
 /* For a store without a page above. Never Google: iPhone hands google.com to the Google app, and autofill only lives in Safari. */
-const outSearch = c => { const s = hostOf(c.site) || brandOf(c)?.site; return s ? 'https://duckduckgo.com/?q=' + encodeURIComponent(`site:${s} check gift card balance`) : null; };
+/* jump: opens the best match on the store's own site straight away, instead of a list of results. */
+const outSearch = (c, jump = true) => { const s = hostOf(c.site) || brandOf(c)?.site; return s ? 'https://duckduckgo.com/?q=' + encodeURIComponent(`${jump ? '\\' : ''}site:${s} check gift card balance`) : null; };
 /* Opens a page in Safari itself, not in a pop-over, so it is still there when you swipe back to it. */
 function openSafari(url) {
   if (!(isIOS && installed)) { window.open(url, '_blank', 'noopener'); return; }
@@ -446,7 +457,9 @@ async function arrived(o) {
   const setup = msg => { clearBox(o.b); const l = layers.find(l => l.setup); l ? l.draw() : toast(msg); };
   if (o.ok) { V.fill.on = true; V.fill.hv = o.ok; V.fill.step = 4; return setup('Autofill is connected'); }
   V.fill.hv = HELPER; if (at.id === 'practice') { V.fill.tested = Date.now(); return setup('The practice run worked'); }
-  const k = cardBy(o.id); if (!k || at.id !== o.id || !Number.isInteger(o.v)) return clearBox(o.b); if (answerTo) answerTo(k, o.v, true, o.b); else balanceSheet(k, true, o.v, o.b);
+  const k = cardBy(o.id); if (!k || at.id !== o.id || !Number.isInteger(o.v)) return clearBox(o.b);
+  if (o.u && /^https:\/\/[\w.-]+\/[^\s]*$/.test(o.u) && brandOf(k)) V.pages = { ...V.pages, [pageKey(k)]: o.u }; /* next time, straight there */
+  if (answerTo) answerTo(k, o.v, !o.c, o.b); else balanceSheet(k, true, o.v, o.b, !o.c);
 }
 /* The banner's address: one only this phone knows. The balance goes to it through Apple, locked so only Stash can read it. */
 async function banner(ask) {
@@ -473,7 +486,7 @@ async function checkMail() {
   try { const a = await mailbox(s => s.get('answer')); if (!a || !V) return; await mailbox(s => s.delete('answer')); navigator.serviceWorker?.ready.then(r => r.getNotifications?.({ tag: 'stash-balance' })).then(n => n?.forEach(x => x.close())).catch(() => {}); arrived(a); } catch (e) { console.warn(e); } finally { mailBusy = false; }
 }
 navigator.serviceWorker?.addEventListener('message', e => e.data === 'mail' && checkMail());
-document.addEventListener('visibilitychange', () => { collect(); if (document.visibilityState === 'visible') { for (const t of [60, 700, 2000]) setTimeout(checkMail, t); back_at = Date.now(); waitTick(); } });
+document.addEventListener('visibilitychange', () => { collect(); if (document.visibilityState === 'visible') { resumeCall(); for (const t of [60, 700, 2000]) setTimeout(checkMail, t); back_at = Date.now(); waitTick(); } });
 /* While you wait: a quiet line that says what's happening, and what to do if nothing comes. */
 let back_at = 0; const waitTick = () => { for (const e of document.querySelectorAll('.waiting')) { const late = Date.now() - Math.max(back_at, +e.dataset.t) > 9000; if (e.classList.contains('late') !== late) { e.classList.toggle('late', late); e.lastChild.textContent = late ? 'Nothing yet. If the store shows a balance, tap Type it.' : 'Looking for your balance'; } } };
 setInterval(() => { if (V && document.visibilityState === 'visible') { collect(); if (V.boxes?.length) waitTick(); } }, 1500);
@@ -484,9 +497,9 @@ function copyTiles(c, first_) {
   if (first_ && all.length > 1 && c.number) { all[0].classList.add('did'); $('small', all[0]).textContent = 'Card number, copied'; all[1].classList.add('next'); } else all[0].classList.add('next'); return h('div', { class: 'tiles' }, all);
 }
 const VISA_PAGES = [['balance.vanillagift.com', 'https://balance.vanillagift.com/'], ['giftcardmall.com/mygift', 'https://www.giftcardmall.com/mygift'], ['mycardwallet.com', 'https://www.mycardwallet.com/']];
-function balanceSheet(c, away, got, gotBox) {
+function balanceSheet(c, away, got, gotBox, sure = true) {
   if (V.fill?.push) homeAddress();
-  const mine = () => cardBy(c.id) || c, back_ = away; let filling = false;
+  const mine = () => cardBy(c.id) || c, back_ = away; let filling = false, wrong = 0;
   sheet((l, box) => {
     const on = V.fill?.on && c.number, back = on && V.fill.push, oops = h('p', { class: 'oops', role: 'alert' }), url = balanceUrl(c), look = url || outSearch(c), visa = !url && !!c.cats?.includes('anywhere') && !c.site;
     const flip = () => { away = true; swapSheet(box, body()); }, enter_ = () => { l.close(); amountSheet(mine(), 'set'); };
@@ -499,20 +512,77 @@ function balanceSheet(c, away, got, gotBox) {
       swapSheet(box, [undo || same ? h('i', { class: 'okay', 'aria-hidden': 'true' }, ic('check')) : null, h('h2', { class: undo || same ? 'mid' : '' }, `${k.name} has`), h('div', { class: 'amt num' }, money(v)), h('p', { class: 'after', role: 'status' }, same ? 'Same as Stash had. All good.' : undo ? unsure ? 'Saved.' : `Saved. It was ${money(was)}.` : odd ? `That's more than the ${money(was)} Stash had. Is it right?` : unsure ? "That's what the store shows" : `Stash had ${money(was)}`),
         h('div', { class: 'btns' }, undo || same ? btn('Done', () => l.close(), 'pri') : btn('Update it', () => { l.close(); applyTx(k, 'set', v); }, 'pri'), undo ? btn('Undo', () => { undo(); l.close(); toast('Put back'); }, 'txt') : !same && btn('Type it instead', () => { l.close(); amountSheet(k, 'set'); }, 'txt'))]);
     };
-    answerTo = settle; if (got != null) setTimeout(() => layers.includes(l) && settle(cardBy(c.id) || c, got, true, gotBox), 30);
-    const call = c.phone || (brandOf(c)?.name === 'Target' && '1-800-544-2943'), dial = call && 'tel:' + '+' + call.replace(/\D/g, '').replace(/^(\d{10})$/, '1$1') + (/^\d+$/.test(c.number || '') ? ';' + c.number + (/^\d+$/.test(c.pin || '') ? ';' + c.pin : '') : '');
+    answerTo = settle; if (got != null) setTimeout(() => layers.includes(l) && settle(cardBy(c.id) || c, got, sure, gotBox), 30);
+    const dud = () => { const k = pageKey(c); if (V.pages?.[k]) { delete V.pages[k]; save(); } const again = wrong++; go_(outSearch(c, !again)); };
     const body = () => away ? [h('h2', null, `What's on your ${/card$/i.test(c.name) ? c.name : c.name + ' card'}?`), h('p', { class: 'dim' }, filling || on ? 'Check it in Safari, then come back here. The balance saves itself.' : 'The page stays open in Safari. Tap a detail to copy it, then swipe back and paste it in.'), copyTiles(c, !on && !back_),
       on && h('p', { class: 'waiting', role: 'status', 'data-t': Date.now() }, h('i', { 'aria-hidden': 'true' }), h('span', null, 'Looking for your balance')),
-      h('div', { class: 'btns' }, on ? h('div', { class: 'row2' }, btn('Type it', enter_, '', 'keyb'), btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo')) : btn('Type the balance', enter_, 'pri', 'keyb'), !on && h('div', { class: 'row2' }, btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo'), btn('Paste it', paste, '', 'clip')), h('div', { class: url && on ? 'row3 tight' : 'row2' }, btn('Open again', () => go_(), 'txt'), on && btn('Paste it', paste, 'txt'), url && outSearch(c) && btn('Wrong page?', () => go_(outSearch(c)), 'txt'))), oops]
+      h('div', { class: 'btns' }, on ? h('div', { class: 'row2' }, btn('Type it', enter_, '', 'keyb'), btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo')) : btn('Type the balance', enter_, 'pri', 'keyb'), !on && h('div', { class: 'row2' }, btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo'), btn('Paste it', paste, '', 'clip')), h('div', { class: outSearch(c) && on ? 'row3 tight' : 'row2' }, btn('Open again', () => go_(), 'txt'), on && btn('Paste it', paste, 'txt'), outSearch(c) && btn('Wrong page?', dud, 'txt')), c.number && btn('Check by phone instead', () => { l.close(); callSheet(mine()); }, 'txt', 'phone')), oops]
       : [h('h2', null, `Check your ${c.name} balance`), h('p', { class: 'dim' }, on ? 'Stash types everything in. You do the "not a robot" step, then come back. The balance saves itself.' : 'The store page opens in Safari, and everything it asks for is right here to copy.'), copyTiles(c),
         visa && [h('p', { class: 'sec' }, 'Which website is on the back of the card?'), h('div', { class: 'list', style: { marginTop: 0 } }, VISA_PAGES.map(([t, u]) => li(t, { on: () => { c.checkUrl = u; c.urlMine = true; const k = cardBy(c.id); if (k) { k.checkUrl = u; k.urlMine = true; } save(); go_(u); } })))],
-        !url && look && h('p', { class: 'dim sm', style: { margin: '14px 2px 0' } }, `Stash doesn't have this store's exact page yet, so this opens search results from ${hostOf(c.site) || brandOf(c)?.site} only. ${on ? 'Tap the top one and autofill takes over.' : 'Skip any ads: fake balance pages steal cards.'}`),
+        !url && look && h('p', { class: 'dim sm', style: { margin: '14px 0 0' } }, `This one looks up the balance page on ${hostOf(c.site) || brandOf(c)?.site} and takes you right to it.${on ? ' Stash remembers it for next time.' : ''}`),
         V.fill?.on && !c.number && h('p', { class: 'warn sm', style: { margin: '14px 2px 0' } }, 'Add the card number with Edit and Stash can fill this in for you.'),
-        c.name === 'The Home Depot' && h('p', { class: 'dim sm', style: { margin: '14px 2px 0' } }, 'Home Depot asks you to sign in to an account first.'),
+        c.name === 'The Home Depot' && h('p', { class: 'dim sm', style: { margin: '14px 0 0' } }, 'Home Depot asks you to sign in to an account first.'),
         h('div', { class: 'btns' }, look && btn(on ? 'Check it for me' : 'Open the balance page', () => go_(), 'pri', on ? 'bolt' : 'link'), c.number && !back && h('button', { class: 'strip', style: { margin: 0 }, onclick: () => { l.close(); fillSetup(c); } }, h('i', { class: 'dot warm' }, ic('bolt')), h('span', null, h('b', null, !on ? 'Have Stash type it all in' : 'Come back with one tap'), h('span', { class: 'dim sm' }, !on ? 'Set it up once, free, about 3 minutes' : 'A banner reopens Stash for you')), ic('chev')),
-          h('div', { class: 'row2' }, btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo'), btn('Type it in', enter_, '', 'keyb')), call ? h('div', { class: 'row2' }, h('a', { class: 'btn txt', href: dial }, ic('phone'), 'Call them'), btn('Not now', () => l.close(), 'txt')) : btn('Not now', () => l.close(), 'txt'))];
+          h('div', { class: 'row2' }, btn('Screenshot', () => readBalanceFrom(mine(), l, box, 'set'), '', 'photo'), btn('Type it in', enter_, '', 'keyb')), c.number && btn('Check by phone', () => { l.close(); callSheet(mine()); }, '', 'phone'), btn('Not now', () => l.close(), 'txt'))];
     return body();
   }, () => { answerTo = null; pickerOpen = 0; if (V?.checking && !locking) redraw(); });
+}
+/* ---------- checking by phone ---------- */
+/* Some cards only have a phone line. Two ways: an AI makes the call (call.js, off until you set it up), or your phone dials and types the digits. */
+const phoneOf = c => c.phone || PHONES[brandOf(c)?.name] || (/vanillagift/.test(c.checkUrl || '') ? '1-833-322-6760' : '');
+const dialLink = c => 'tel:' + Caller.line(phoneOf(c)) + (/^\d+$/.test(c.number || '') ? ';' + c.number + (/^\d+$/.test(c.pin || '') ? ';' + c.pin : '') : '');
+let ringing = null; /* the call in progress, so closing the sheet or the app doesn't lose it */
+function callSheet(c, going) {
+  const mine = () => cardBy(c.id) || c;
+  sheet((l, box) => {
+    const oops = h('p', { class: 'oops', role: 'alert' }), swap = (...n) => layers.includes(l) && swapSheet(box, n), type_ = () => { l.close(); amountSheet(mine(), 'set'); };
+    const home = why => {
+      const k = mine(), p = phoneOf(k), ready = V.call?.key, tel = h('input', { id: 'f-line', type: 'tel', inputmode: 'tel', autocomplete: 'off', placeholder: '1-800-555-0123', value: p }), keepNo = () => { const n = tel.value.trim(); if (!Caller.line(n)) { oops.textContent = 'Type the 10 digit number from the back of the card.'; tel.focus(); return false; } if (n !== phoneOf(k)) { k.phone = n; save(); } return true; };
+      return [h('h2', null, why ? 'No balance from that call' : `Check your ${k.name} card by phone`), h('p', { class: why ? 'warn' : 'dim' }, why || 'Use the balance number on the back of the card.' + (ready && V.call.left != null ? ` You have about ${money(Math.round(V.call.left * 100))} of AI calling left.` : '')), h('label', { class: 'field' }, h('span', null, 'Balance phone number'), tel, h('small', null, 'Only use the number printed on your card. Fake balance lines steal cards.')), oops,
+        h('div', { class: 'btns' }, ready ? btn(why ? 'Try the call again' : 'Have the AI call', () => keepNo() && ring(why ? 'keys' : null), 'pri', 'phone') : null,
+          btn('Call it myself', () => { if (!keepNo()) return; V.checking = { id: c.id, t: Date.now() }; save(); pickerOpen = Date.now(); const a = h('a', { href: dialLink(k) }); document.body.append(a); a.click(); a.remove(); setTimeout(() => swap(...self()), 600); }, ready ? '' : 'pri', ready ? 'keyb' : 'phone'),
+          !ready && h('button', { class: 'strip', style: { margin: 0 }, onclick: () => { keepNo(); oops.textContent = ''; l.close(); callSetup(mine()); } }, h('i', { class: 'dot warm' }, ic('bolt')), h('span', null, h('b', null, 'Have an AI make the call'), h('span', { class: 'dim sm' }, 'It works the menu and brings back the balance')), ic('chev')), btn(why ? 'Type the balance' : 'Not now', () => why ? type_() : l.close(), 'txt'))];
+    };
+    const self = () => { const k = mine(); return [h('h2', null, 'What did they say?'), h('p', { class: 'dim' }, k.number ? `When it asks for the card number, tap Dial on the call screen and your phone types it.${k.pin ? ' Tap Dial again for the PIN.' : ''}` : 'Type in what the phone line tells you.'), copyTiles(k), h('div', { class: 'btns' }, btn('Type the balance', type_, 'pri', 'keyb'), btn('Call again', () => { location.href = dialLink(k); }, 'txt'))]; };
+    const live_ = st => [h('div', { class: 'ringing', role: 'status' }, h('i', { class: 'orb' }, ic('phone')), h('b', null, { dial: 'Calling', talk: 'On the line', read: 'Almost done' }[st]), h('p', { class: 'dim' }, { dial: `Ringing ${phoneOf(mine())}`, talk: 'Working through the menu. Usually a minute or two.', read: 'Going over what the line said.' }[st])), h('div', { class: 'btns' }, btn('Stop the call', () => { ringing && (ringing.stop.on = true); }, 'bad'), btn('Keep going in the background', () => l.close(), 'txt'))];
+    const done = r => { const k = mine(); if (r.v == null) return r.stopped ? l.close() : swap(...home(r.why || 'The call ended early.')); const same = !k.unsure && r.v === k.balance;
+      swap(h('h2', null, `Sounds like ${k.name} has`), h('div', { class: 'amt num' }, money(r.v)), h('p', { class: 'after' }, same ? 'Same as Stash had.' : k.unsure ? 'Does that sound right?' : `Stash had ${money(k.balance)}`), r.heard && h('p', { class: 'heard' }, `The line said: "${r.heard}"`), h('div', { class: 'btns' }, btn(same ? 'Done' : `Update to ${money(r.v)}`, () => { l.close(); if (same) { k.checked = Date.now(); save(); redraw(); toast('Balance confirmed'); } else applyTx(k, 'set', r.v); }, 'pri'), !same && h('div', { class: 'row2' }, btn('Call again', () => ring('keys'), 'txt'), btn('Type it instead', type_, 'txt')))); };
+    const watch_ = () => { const r = ringing; r.show = st => swap(...live_(st)); r.end = out => done(out); };
+    const ring = async how => {
+      const k = mine(), j = { key: V.call.key, phone: phoneOf(k), n: k.number, p: k.pin, m: k.expiry ? k.expiry.slice(5, 7) : '', y: k.expiry ? k.expiry.slice(2, 4) : '', how };
+      if (V.call.via === 'safari') { V.checking = { id: k.id, t: Date.now() }; pickerOpen = Date.now(); openSafari(await callOff(k, j)); return setTimeout(() => { l.close(); balanceSheet(mine(), true); }, 700); }
+      ringing = { id: k.id, stop: { on: false }, st: 'dial' }; watch_(); swap(...live_('dial')); placeCall(j, ringing);
+    };
+    if (going && ringing) { watch_(); if (ringing.out) { const o = ringing.out; ringing = null; setTimeout(() => done(o), 30); } return live_(ringing?.st || 'read'); }
+    return home();
+  }, () => { if (ringing) ringing.show = ringing.end = null; pickerOpen = 0; });
+}
+async function placeCall(j, r, id) {
+  const on = st => { r.st = st; r.show?.(st); }; let out;
+  try { if (!id) { const a = await Caller.start(j); if (a.id) { id = a.id; if (V) { V.calling = { id: r.id, call: id, t: Date.now() }; save(); } } else out = { v: null, why: a.why }; } out ||= await Caller.follow(j, id, undefined, on, r.stop); } catch { out = { v: null, why: Caller.WHY.net }; }
+  if (ringing !== r) return; while (!V || locking || flying) { if (!meta && !demo) return; await new Promise(k => setTimeout(k, 400)); if (V && out.v == null && out.why === Caller.WHY.net) break; } if (!V) return;
+  if (V.calling) { delete V.calling; save(); } Caller.me(j.key).then(m => { if (V?.call && m.left != null) { V.call.left = m.left; save(); } }, () => {}); if (r.end) { const f = r.end; ringing = null; return f(out); } if (out.stopped) return void (ringing = null);
+  r.out = out; const k = cardBy(r.id); if (!k) return void (ringing = null); toast(out.v == null ? `The ${k.name} call didn't get a balance` : `${k.name}: the line said ${money(out.v)}`, 'Look', () => ringing && callSheet(k, true));
+}
+/* Pick up a call that was still going when the app was closed. */
+function resumeCall() { const w = V?.calling; if (!w || ringing || !V.call?.key) return; if (Date.now() - w.t > 20 * 60e3 || !cardBy(w.id)) { delete V.calling; return void save(); } ringing = { id: w.id, stop: { on: false }, st: 'talk' }; placeCall({ key: V.call.key }, ringing, w.call); }
+async function callOff(c, j) { const k = await crypto.subtle.importKey('raw', unb64u(V.fill.key), 'AES-GCM', false, ['encrypt']), x = await seal(k, te.encode(JSON.stringify({ ...j, id: c.id, name: c.name, box: newBox(c.id), t: Date.now() }))), all = new Uint8Array(12 + x.ct.length); all.set(x.iv); all.set(x.ct, 12); save(); return `${helperPage()}#o=1&v=${b64u(all)}`; }
+function callSetup(c) {
+  if (demo) return toast('Not in the sample wallet');
+  page('setup', l => {
+    const on = V.call?.key, step = (n, t, p, ...kids) => h('div', { class: 'stepc now' }, h('i', null, String(n)), h('div', null, h('b', null, t), p && h('p', { class: 'dim sm' }, p), ...kids)), err = h('p', { class: 'err', role: 'alert' }), key_ = h('input', { id: 'f-key', type: 'password', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Paste the key here' });
+    const finish = (via, left) => { V.call = { key: key_.value.trim(), via, left, t: Date.now() }; save(); redraw(); toast('The AI caller is ready'); if (c) { l.close(); setTimeout(() => V && callSheet(cardBy(c.id) || c), 500); } else l.draw(); };
+    const test = async b => { const k = key_.value.trim(); err.textContent = ''; if (k.length < 12 || /\s/.test(k)) { err.textContent = "That doesn't look like a key. It's one long line of letters and numbers."; return; } b.disabled = true;
+      try { const m = await Caller.me(k); if (m.bad) { err.textContent = Caller.WHY.key; b.disabled = false; } else finish('app', m.left); }
+      catch { b.disabled = false; if (navigator.onLine === false) { err.textContent = Caller.WHY.net; return; } if (V.fill?.on) return finish('safari'); err.textContent = "Bland won't talk to Stash directly, so calls have to go through the Safari helper. Set up Autofill in Settings first, then come back."; } };
+    if (on) return [bar('AI phone calls', l.close), h('h2', { class: 'bigt' }, 'The AI caller is on'), h('p', { class: 'dim' }, 'Open a card, tap Check the balance, then Check by phone. It only ever calls when you tap the button.'), h('div', { class: 'btns' }, btn('Turn it off', () => confirmSheet('Turn off AI calls?', 'Stash forgets the key. To close it for good, delete the key on bland.ai too.', 'Turn off', () => { delete V.call; save(); redraw(); l.draw(); }), 'bad'))];
+    const go = btn('Test it and turn it on', () => test(go), 'pri', 'check');
+    return [bar('AI phone calls', l.close), h('h2', { class: 'bigt' }, 'Let an AI make the call'), h('p', { class: 'dim' }, 'It rings the balance line, works through the menu, types in your card and brings back the balance.'),
+      h('div', { class: 'quote', style: { marginBottom: '18px' } }, h('b', null, 'Before you turn it on. '), 'The calls are made by a company called Bland. For each call, it gets that card\'s number and PIN, and it keeps a written record of the call. New accounts come with $2 of free calling, about 12 minutes. After that it stops working unless you add money, so don\'t give it a payment card.'),
+      step(1, 'Make a free Bland account', 'It texts you a code. Pick the free credits, and skip anything that asks for a payment card.', h('div', { style: { marginTop: '10px' } }, btn('Open bland.ai', () => openSafari('https://app.bland.ai'), '', 'link'))),
+      step(2, 'Copy your key', 'On their site, open Settings, then API Keys, and copy the key.', h('div', { style: { marginTop: '10px' } }, btn('Open their settings', () => openSafari('https://app.bland.ai/dashboard/settings'), '', 'link'))),
+      step(3, 'Paste it here', "It's locked away with your cards on this phone.", h('label', { class: 'field', style: { marginTop: '10px' } }, h('span', null, 'Bland key'), key_), err, h('div', { class: 'btns', style: { marginTop: '12px' } }, go))];
+  });
 }
 /* ---------- one-time setup for typing cards into store pages ---------- */
 function fillSetup(c) {
@@ -560,7 +630,7 @@ function barcodeSheet(c) {
 function segment(label, opts, cur, pick) {
   const thumb = h('i', { class: 'thumbs', 'aria-hidden': 'true', style: { width: `calc((100% - 6px) / ${opts.length})` } }), T = i => `translate3d(${i * 100}%,0,0)`; let at = opts.findIndex(o => o[0] === cur);
   const el = h('div', { class: 'seg', role: 'group', 'aria-label': label }, thumb, opts.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { el.set(k); pick(k); } }, t)));
-  el.set = k => { const i = opts.findIndex(o => o[0] === k), was = at; at = i; [...el.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', String(i === j))); if (i < 0) { thumb.style.opacity = 0; return; } if (was < 0 || !el.isConnected) { thumb.style.transform = T(i); if (el.isConnected) glide(thumb, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }); else thumb.style.opacity = 1; } else if (was !== i) glide(thumb, { transform: T(i) }, { sp: { ms: 340, css: 'cubic-bezier(.3,.9,.25,1)' } }); };
+  el.set = k => { const i = opts.findIndex(o => o[0] === k), was = at; at = i; [...el.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', String(i === j))); if (i < 0) { thumb.style.opacity = 0; return; } if (was < 0 || !el.isConnected) { thumb.style.transform = T(i); if (el.isConnected) glide(thumb, { opacity: 1 }, { from: { opacity: 0 }, sp: SPRING.quick }); else thumb.style.opacity = 1; } else if (was !== i) glide(thumb, { transform: T(i) }, { sp: SPRING.tab }); };
   el.set(cur); return el;
 }
 /* Change what a sheet shows and let it glide to its new height. */
@@ -596,7 +666,7 @@ function amountSheet(c, type, step) {
       const paid = Math.min(v, c.balance); l.close(); applyTx(c, type, type === 'spend' ? paid : v); if (step?.next) setTimeout(() => step.next(paid), 460);
     }, 'pri');
     const draw = () => {
-      const v = cents(s) || 0; amt.textContent = '$' + (s || '0'); go.disabled = !s || (type !== 'set' && !v);
+      const v = cents(s) || 0; const t = '$' + (s || '0'), grew = amt.dataset.t && t.length > amt.dataset.t.length && t.startsWith(amt.dataset.t); amt.dataset.t = t; if (grew && !calm.matches) { const k = h('span', null, t.slice(-1)); amt.replaceChildren(t.slice(0, -1), k); glide(k, { transform: 'none', opacity: 1 }, { from: { transform: 'translate3d(0,34%,0)', opacity: 0 }, sp: SPRING.quick }); } else amt.textContent = t; go.disabled = !s || (type !== 'set' && !v);
       after.textContent = type === 'spend' ? (v > c.balance ? `Card covers ${money(c.balance)}. Pay ${money(v - c.balance)} another way.` : `${money(c.balance - v)} left after`) : type === 'add' ? `New balance ${money(c.balance + v)}` : c.unsure ? 'Check the store page or your last receipt' : `Was ${money(c.balance)}`;
       after.className = 'after' + (type === 'spend' && v > c.balance ? ' warn' : '');
     };
@@ -655,7 +725,7 @@ let planAt = '';
 function planCard(plans) {
   const p = plans.find(x => x.store === planAt) || plans[0], bank = p.steps.find(s => s.c.cats.includes('anywhere') && s.left > 0);
   return h('div', { class: 'plan' }, h('div', { class: 'planhead' }, h('b', { class: 'num' }, money(p.amount)), h('span', null, p.store ? `at ${p.store}` : 'almost anywhere')), h('p', { class: p.rem ? 'warn sm' : 'good sm', role: 'status' }, p.rem ? `Your cards cover ${money(p.amount - p.rem)}. Pay ${money(p.rem)} another way.` : p.steps.length === 1 ? 'One card covers it.' : `Covered with ${p.steps.length} cards.`),
-    h('ol', { class: 'plansteps' }, p.steps.map((s, i) => h('li', null, logoTile(s.c, true), h('span', null, s.c.name, h('small', null, s.left ? `Leaves ${money(s.left)}` : 'Finishes this card')), h('b', { class: 'num' }, money(s.pay))))),
+    h('ol', { class: 'plansteps' }, p.steps.map((s, i) => h('li', null, pocket(s.c), h('span', null, s.c.name, h('small', null, s.left ? `Leaves ${money(s.left)}` : 'Finishes this card')), h('b', { class: 'num' }, money(s.pay))))),
     bank && h('p', { class: 'dim sm' }, `Tell the cashier exactly ${money(bank.pay)} for the ${bank.c.name}. Prepaid cards get declined if you go over.`),
     btn(p.steps.length > 1 ? 'Pay card by card' : 'Use this card', () => runPlan(p), 'pri', 'bag'),
     plans.length > 1 && h('div', { class: 'planalt' }, plans.filter(x => x !== p).slice(0, 4).map(x => h('button', { onclick: () => { planAt = x.store; drawResults(); } }, h('span', null, x.store), h('small', { class: x.rem ? 'dim' : 'good' }, x.rem ? `${money(x.rem)} short` : 'Covered')))));
@@ -725,26 +795,37 @@ async function fetchStores(names) {
 /* ---------- wallet ---------- */
 const main = $('#main');
 let first = true;
+let barsAt = '';
 function redraw() {
-  if (!V) return; if (flying) { stale = true; return; }
+  if (!V) return; if (tab !== 'activity') barsAt = ''; if (flying) { stale = true; return; }
   drawNav(); ({ wallet: drawWallet, activity: drawActivity, alerts: drawAlerts, settings: drawSettings })[tab]();
   for (const l of layers) l.draw && l.live && l.draw();
 }
 function go(t) {
   $('.toast')?.remove(); $('.ghost')?.remove();
   const ghost = h('div', { class: 'ghost', 'aria-hidden': 'true', inert: true }), y = main.scrollTop; ghost.append(...main.childNodes); main.after(ghost); ghost.scrollTop = y;
-  tab = t; main.scrollTop = 0; redraw(); glide(ghost, { opacity: 0 }, { from: { opacity: 1 }, sp: { ms: 180, css: 'cubic-bezier(.2,.4,.4,1)' } }).then(() => ghost.remove());
+  const I = x => TABS.findIndex(q => q[0] === x), way = I(t) > I(tab) ? 1 : -1; tab = t; main.scrollTop = 0; redraw();
+  glide(ghost, { opacity: 0, transform: `translate3d(${-14 * way}px,0,0)` }, { from: { opacity: 1, transform: 'none' }, sp: { ms: 170, css: 'cubic-bezier(.3,.2,.5,1)' } }).then(() => ghost.remove()); glide(main, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: `translate3d(${18 * way}px,0,0)` }, sp: SPRING.screen, delay: 50 });
 }
 const TABS = [['wallet', 'Cards', 'cards'], ['activity', 'Spending', 'pulse'], ['alerts', 'Alerts', 'bell'], ['settings', 'Settings', 'gear']];
 let lensAt = -1;
 function drawNav() {
   const nav = $('#nav'), n = attention().length, at = TABS.findIndex(t => t[0] === tab);
-  if (!nav.firstChild) { lensAt = -1; nav.append(h('div', { class: 'tabs' }, h('i', { class: 'lensbar', 'aria-hidden': 'true' }), TABS.map(([t, label, icon]) => h('button', { onclick: () => tab === t ? main.scrollTo({ top: 0, behavior: 'smooth' }) : go(t) }, ic(icon), label))), h('button', { class: 'add', 'aria-label': 'Add a card', onclick: () => addCard() }, ic('plus'))); }
-  const lens = $('.lensbar', nav), bs = [...nav.querySelectorAll('.tabs button')]; bs.forEach((b, i) => i === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (!nav.firstChild) { lensAt = -1; nav.append(h('div', { class: 'tabs' }, h('i', { class: 'lensbar', 'aria-hidden': 'true' }), TABS.map(([t, label, icon], i) => [i === 2 && h('button', { class: 'add', 'aria-label': 'Add a card', onclick: () => addCard() }, ic('plus')), h('button', { onclick: () => tab === t ? main.scrollTo({ top: 0, behavior: 'smooth' }) : go(t) }, ic(icon), label)]))); }
+  const lens = $('.lensbar', nav), bs = [...nav.querySelectorAll('.tabs button:not(.add)')]; bs.forEach((b, i) => i === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const bell = bs[2]; bell.querySelector('i')?.remove(); if (n) bell.append(h('i', { 'aria-label': plural(n, 'alert') }, String(n)));
-  if (at === lensAt) return; const was = lensAt, X = (i, s = '') => `translate3d(${i * 100}%,0,0)${s}`; lensAt = at;
-  if (was < 0) lens.style.transform = X(at); else glide(lens, { transform: X(at, ' scale(1,1)') }, { from: [{ transform: hold(lens).transform }, { transform: X(was + (at - was) * .55, ' scale(1.2,1.1)'), offset: .42 }], sp: { ms: 460, css: 'cubic-bezier(.3,.8,.2,1)' } });
+  if (at === lensAt) return; const was = lensAt, X = i => `translate3d(calc(${i * 100}% + ${i > 1 ? 64 : 0}px),0,0)`; lensAt = at;
+  if (was < 0) lens.style.transform = X(at); else glide(lens, { transform: X(at) }, { sp: SPRING.tab });
 }
+/* Once the big title or total scrolls away, a small one settles at the top. The phone tells us when, so nothing runs while you scroll. */
+const crown = $('#crown'); let eyeCrown = null;
+function crownFor(el, text) {
+  crown.firstChild.textContent = text; eyeCrown?.disconnect(); if (!el || !('IntersectionObserver' in window)) return void crown.classList.remove('on');
+  const inset = Math.round(parseFloat(getComputedStyle(main).paddingTop)) + 8;
+  eyeCrown = new IntersectionObserver(es => { const e = es.at(-1); crown.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < inset); }, { root: main, rootMargin: `-${inset}px 0px 0px 0px` }); eyeCrown.observe(el);
+}
+/* Every tab but the first opens with its name. */
+const heading = (t, ...right) => { const e = h('div', { class: 'head' }, h('h1', null, t), ...right); queueMicrotask(() => crownFor(e, t)); return e; };
 const demoBanner = () => demo && h('div', { class: 'banner' }, h('span', null, 'Sample cards. Nothing here is saved.'), !DEMO_ONLY && h('button', { onclick: () => location.reload() }, 'Set up mine'));
 let results, shown = null, arriving = null, prior = null, wasPlain = true;
 const places = () => new Map([...main.querySelectorAll('.stack:not(.leaving) button')].map(b => [b.dataset.id, { b, r: b.getBoundingClientRect() }]).filter(x => x[1].r.width));
@@ -755,38 +836,52 @@ function drawWallet() {
   const owned = Object.keys(CATS).filter(k => k !== 'department' && cards.some(c => c.cats.includes(k)));
   if (cat && !owned.includes(cat)) cat = '';
   prior = places(); results = h('div', { class: 'results' });
-  const big = document.createTextNode(d), small = h('small', null, '.' + ct), totalEl = h('div', { class: 'total num' }, V.settings.hide ? '$••••' : [big, small]);
-  if (!V.settings.hide && shown != null) roll(shown, sum, v => { shown = v; const [a, b] = money(v).split('.'); big.data = a; small.textContent = '.' + b; return totalEl.isConnected || !totalEl.parentNode; }); else shown = sum;
-  main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Stash'), h('div', { class: 'icons' },
-    h('button', { class: 'icb', 'aria-label': V.settings.hide ? 'Show balances' : 'Hide balances', onclick: () => { V.settings.hide = !V.settings.hide; save(); redraw(); } }, ic(V.settings.hide ? 'eyeoff' : 'eye')),
-    cards.length > 1 && h('button', { class: 'icb', 'aria-label': 'Sort cards', onclick: sortSheet }, ic('sort')))),
-    cards.length ? [totalEl, h('p', { class: 'dim' }, `ready to spend on ${plural(cards.length - doubt, 'card')}` + (doubt ? `, ${doubt} more to check` : '')),
-      h('label', { class: 'search' }, ic('search'), input), owned.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by category' }, owned.map(k => h('button', { class: 'chip', 'aria-pressed': String(cat === k), onclick: e => { cat = cat === k ? '' : k; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget && !!cat)); drawResults(); } }, CATS[k]))), results] : emptyWallet(),
+  const hid = V.settings.hide, big = h('span', null, d), small = h('small', null, '.' + ct), totalEl = h('div', { class: 'total num' }, hid ? '$••••' : [big, small]), moved = !hid && shown != null && shown !== sum && !layers.length;
+  if (moved) { const [a, b] = money(shown).split('.'); big.textContent = a; small.textContent = '.' + b; } const up = sum > shown; shown = sum;
+  const clr = h('button', { class: 'clr' + (query ? '' : ' off'), type: 'button', 'aria-label': 'Clear search', tabindex: query ? '0' : '-1', onclick: e => { e.preventDefault(); input.value = query = ''; planAt = ''; clr.classList.add('off'); drawResults(); input.focus(); } }, ic('x'));
+  input.addEventListener('input', () => { clr.classList.toggle('off', !query); clr.tabIndex = query ? 0 : -1; });
+  main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', { class: 'label' }, cards.length ? 'Total balance' : 'Stash'), cards.length > 0 && h('div', { class: 'icons' },
+    h('button', { class: 'icb', 'aria-label': hid ? 'Show balances' : 'Hide balances', onclick: () => { V.settings.hide = !V.settings.hide; save(); redraw(); } }, ic(hid ? 'eyeoff' : 'eye')))),
+    cards.length ? [h('div', { class: 'lead' }, totalEl, h('p', null, `${doubt ? 'On' : 'Across'} ${plural(cards.length - doubt, 'card')}` + (doubt ? `, ${doubt} more to check` : ''))),
+      h('label', { class: 'search' }, ic('search'), input, clr), owned.length > 1 && catRow(owned), results] : emptyWallet(),
   ].flat(2).filter(Boolean));
+  if (moved) { tick(big, d, up); tick(small, '.' + ct, up); } crownFor(cards.length ? totalEl : null, hid ? '$••••' : money(sum)); placeCat();
   if (cards.length) drawResults(); else if (V.cards.length) main.append(usedRow());
   if (had) { input.focus(); input.setSelectionRange(query.length, query.length); }
 }
-const usedRow = () => { const u = V.cards.filter(c => c.used); return u.length ? h('div', { class: 'list', style: { marginTop: '26px' } }, li('Used-up cards', { val: String(u.length), on: usedPage, chev: true })) : ''; };
-const emptyWallet = () => h('div', { class: 'empty' }, face({ name: 'Your first card', balance: 5000, color: '#0e4d5c', foil: 'c', number: '' }), h('h2', null, 'Put your gift cards in here'), h('p', null, 'Scan the barcode, type in the balance, and leave the plastic at home.'), btn('Add a card', () => addCard(), 'pri', 'scan'));
+/* Categories read as words, not buttons. A thin line slides to the one you pick; tap it again to go back to everything. */
+function catRow(owned) {
+  const mark = h('i', { 'aria-hidden': 'true' });
+  return h('div', { class: 'cats', role: 'group', 'aria-label': 'Filter by category' }, mark, h('button', { 'data-c': '', 'aria-pressed': String(!cat), onclick: () => pickCat('') }, 'All'), owned.map(k => h('button', { 'data-c': k, 'aria-pressed': String(cat === k), onclick: () => pickCat(cat === k ? '' : k) }, CATS[k])));
+}
+function pickCat(k) { if (k === cat) return; cat = k; for (const b of main.querySelectorAll('.cats button')) b.setAttribute('aria-pressed', String(b.dataset.c === k)); placeCat(true); drawResults(); }
+function placeCat(move) {
+  const row = $('.cats', main), b = row && $('[aria-pressed=true]', row), mark = row && $('i', row); if (!b) return; const T = { transform: `translate3d(${b.offsetLeft}px,0,0) scaleX(${b.offsetWidth / 100})` };
+  if (!move) return void (mark.style.transform = T.transform); glide(mark, T, { sp: SPRING.tab }); row.scrollTo({ left: b.offsetLeft - row.clientWidth / 2 + b.offsetWidth / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+const SORTS = { smart: 'Smart order', balance: 'Highest balance', name: 'Store name', recent: 'Newest first' };
+const usedRow = () => { const u = V.cards.filter(c => c.used); return u.length ? h('div', { class: 'list', style: { marginTop: '22px' } }, li('Used-up cards', { val: String(u.length), on: usedPage, chev: true })) : ''; };
+const emptyWallet = () => h('div', { class: 'empty' }, face({ name: 'Your first card', balance: 5000, color: '#0e4d5c', foil: 'c', number: '' }), h('h2', null, 'Put your gift cards in here'), h('p', null, 'Scan the barcode, type in the balance, and leave the plastic at home.'), btn('Add a card', () => addCard(), 'pri', 'plus'));
 function drawResults() {
   const ask = askAmount(query), plain = !query.trim() && !cat, { hit, any } = ask && !ask.rest && !cat ? { hit: [], any: [] } : find(ask ? ask.rest : query, cat), plans = ask ? plansFor(ask, cat) : [], out = [], quiet = first || layers.length > 0;
   const had = quiet ? null : prior || places(); prior = null;
   if (plain) {
     const p = V.pending && cardBy(V.pending.id);
-    if (p && !p.used) out.push(h('button', { class: 'strip', onclick: () => amountSheet(p, 'spend') }, h('i', { class: 'dot' }, ic('bag')), h('span', null, h('b', null, `Did you use your ${p.name} card?`), h('span', { class: 'dim sm' }, 'Tap to update the balance')), h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); V.pending = null; save(); redraw(); } }, ic('x'))));
+    if (p && !p.used) out.push(h('button', { class: 'strip', onclick: () => amountSheet(p, 'spend') }, pocket(p), h('span', null, h('b', null, `Did you use your ${p.name} card?`), h('span', { class: 'dim sm' }, 'Tap to update the balance')), h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); V.pending = null; save(); redraw(); } }, ic('x'))));
     const chk = V.checking && Date.now() - V.checking.t < DAY && cardBy(V.checking.id);
-    if (chk) out.push(h('button', { class: 'strip', onclick: () => balanceSheet(chk, true) }, h('i', { class: 'dot' }, ic('search')), h('span', null, h('b', null, `Finish checking ${chk.name}`), h('span', { class: 'dim sm' }, 'Add the balance you found')), h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); V.checking = null; save(); redraw(); } }, ic('x'))));
+    if (chk) out.push(h('button', { class: 'strip', onclick: () => balanceSheet(chk, true) }, pocket(chk), h('span', null, h('b', null, `Finish checking ${chk.name}`), h('span', { class: 'dim sm' }, 'Add the balance you found')), h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); V.checking = null; save(); redraw(); } }, ic('x'))));
     const loose = V.cards.filter(c => !c.used && c.created > V.backupAt).length, quietly = (V.snooze || 0) > Date.now(), later = e => { e.stopPropagation(); V.snooze = Date.now() + 4 * DAY; save(); redraw(); }, no = h('span', { role: 'button', tabindex: '0', class: 'icb', style: { flex: 'none' }, 'aria-label': 'Remind me later', onclick: later }, ic('x'));
-    if (!demo && !quietly && loose) out.push(h('button', { class: 'strip', onclick: backupSheet }, h('i', { class: 'dot warm' }, ic('shield')), h('span', null, h('b', null, loose === 1 ? "1 card isn't backed up" : `${loose} cards aren't backed up`), h('span', { class: 'dim sm' }, "Lose this phone and they're gone")), no));
-    else if (!demo && !quietly && meta && !meta.rec) out.push(h('button', { class: 'strip', onclick: setRecovery }, h('i', { class: 'dot warm' }, ic('key')), h('span', null, h('b', null, 'Forget your passcode a lot?'), h('span', { class: 'dim sm' }, 'Save a recovery key so you can always get in')), no));
+    if (!demo && !quietly && loose) out.push(h('button', { class: 'strip slim', onclick: backupSheet }, h('i', { class: 'dot warm' }, ic('shield')), h('span', null, loose === 1 ? "1 card isn't backed up" : `${loose} cards aren't backed up`), no));
+    else if (!demo && !quietly && meta && !meta.rec) out.push(h('button', { class: 'strip slim', onclick: setRecovery }, h('i', { class: 'dot warm' }, ic('key')), h('span', null, 'Save a key in case you forget your passcode'), no));
     const here = live().map(c => [c, nearest(c)]).filter(x => x[1]).sort((a, b) => a[1].m - b[1].m);
-    if (here[0] && here[0][1].m < 200) { const [c, n] = here[0]; out.push(h('button', { class: 'strip here', onclick: () => checkout(c) }, h('i', { class: 'dot' }, ic('pin')), h('span', null, h('b', null, `You're at ${n.label}`), h('span', { class: 'dim sm' }, `Use your ${V.settings.hide ? '' : money(c.balance) + ' '}${c.name} card`)), ic('chev'))); }
-    else if (here[0]) out.push(h('div', { class: 'strip' }, h('i', { class: 'dot' }, ic('pin')), h('span', null, h('b', null, `${here[0][1].label} is ${miles(here[0][1].m)} away`), h('span', { class: 'dim sm' }, here.length > 1 ? `${plural(here.length, 'card')} you can use nearby` : 'Closest place to use a card')), h('button', { class: 'icb', 'aria-label': 'Refresh location', onclick: () => refreshNear(true) }, ic('rotate'))));
-    else if (nearBusy) out.push(h('div', { class: 'strip' }, h('i', { class: 'dot' }, ic('pin')), h('span', { class: 'dim' }, 'Looking for your stores nearby…')));
-    else if (nearErr) out.push(h('button', { class: 'strip', onclick: () => refreshNear(true) }, h('i', { class: 'dot' }, ic('pin')), h('span', { class: 'dim sm' }, nearErr), ic('rotate')));
-    else if (!V.settings.near) out.push(h('button', { class: 'strip', onclick: () => refreshNear(true) }, h('i', { class: 'dot' }, ic('pin')), h('span', null, h('b', null, 'What can I use near me?'), h('span', { class: 'dim sm' }, 'Puts the closest stores on top')), ic('chev')));
+    if (here[0] && here[0][1].m < 200) { const [c, n] = here[0]; out.push(h('button', { class: 'strip here', onclick: () => checkout(c) }, pocket(c), h('span', null, h('b', null, `You're at ${n.label}`), h('span', { class: 'dim sm' }, V.settings.hide ? `Your ${c.name} card is ready` : `${money(c.balance)} ready to use`)), h('span', { class: 'go', style: { flex: 'none' } }, 'Use it'))); }
+    else if (here[0]) out.push(h('div', { class: 'strip' }, pocket(here[0][0]), h('span', null, h('b', null, `${here[0][1].label} is ${miles(here[0][1].m)} away`), h('span', { class: 'dim sm' }, here.length > 1 ? `${plural(here.length, 'card')} you can use nearby` : 'Closest place to use a card')), h('button', { class: 'icb', 'aria-label': 'Refresh location', onclick: () => refreshNear(true) }, ic('rotate'))));
+    else if (nearBusy) out.push(h('div', { class: 'strip slim' }, h('i', { class: 'dot' }, ic('pin')), h('span', { class: 'seek' }, 'Looking for your stores nearby…')));
+    else if (nearErr) out.push(h('button', { class: 'strip slim', onclick: () => refreshNear(true) }, h('i', { class: 'dot' }, ic('pin')), h('span', { class: 'dim sm' }, nearErr), ic('rotate')));
+    else if (!V.settings.near) out.push(h('button', { class: 'strip slim', onclick: () => refreshNear(true) }, h('i', { class: 'dot' }, ic('pin')), h('span', null, 'What can I use near me?'), ic('chev')));
   } else if (plans.length) out.push(planCard(plans));
-  else if (hit.length) { const s = hit.reduce((a, c) => a + (c.unsure ? 0 : c.balance), 0); out.push(h('p', { class: 'sec', style: { marginTop: 0 }, role: 'status' }, plural(hit.length, 'card') + (hit.length === 1 ? ' works' : ' work'), h('span', { class: 'num' }, V.settings.hide ? '' : money(s)))); }
+  else if (hit.length) { const s = hit.reduce((a, c) => a + (c.unsure ? 0 : c.balance), 0); out.push(h('p', { class: 'sec', style: { margin: '14px 0 10px' }, role: 'status' }, plural(hit.length, 'card') + (hit.length === 1 ? ' works' : ' work'), h('span', { class: 'num' }, V.settings.hide ? '' : money(s)))); }
+  if (plain && hit.length > 1) out.push(h('div', { class: 'sec over' }, h('span', { style: { color: 'var(--ink)', fontWeight: 600, fontSize: '16px' } }, 'Cards'), h('button', { class: 'sorter', 'aria-label': 'Sort cards', onclick: sortSheet }, SORTS[V.settings.sort] || 'Sort', ic('sort'))));
   if (hit.length) out.push(plans.length ? h('p', { class: 'sec' }, 'All matching cards') : '', stack(hit, plain && first));
   if (!plain && any.length) out.push(h('p', { class: 'sec' }, hit.length ? 'Also works almost anywhere' : 'No store card for that, but this works almost anywhere'), stack(any));
   if (!plain && !hit.length && !any.length && !plans.length) out.push(h('div', { class: 'empty' }, h('h2', null, 'No card for that'), h('p', null, 'Try a store name, or something like "dinner", "golf balls" or "$60 dinner".')));
@@ -811,11 +906,15 @@ function drawResults() {
 const peek = n => n <= 3 ? 'calc(63.05% + 14px)' : n <= 6 ? '156px' : n <= 12 ? '118px' : '92px';
 const stack = (cards, anim) => h('div', { class: 'stack', style: { '--peek': peek(cards.length) } }, cards.map((c, i) => { const f = face(c, { near: true }), b = h('button', { 'data-id': c.id, 'aria-label': `${c.name}, ${V.settings.hide ? 'balance hidden' : c.unsure ? 'balance not checked' : money(c.balance)}`, style: c.id === heroId ? { visibility: 'hidden' } : {}, onclick: e => detail(c.id, e.currentTarget) }, f);
   if (anim) glide(b, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: `translate3d(0,${120 + i * 26}px,0)` }, sp: SPRING.soft, delay: Math.min(i, 9) * 34 }); return b; }));
-/* The light on the cards moves as you scroll. */
-function gloss() { const H = innerHeight; for (const b of main.querySelectorAll('.stack button')) { const y = b.getBoundingClientRect().top; if (y > -260 && y < H + 60) $('.gloss', b).style.transform = `translate3d(${(y / H * 90 - 45).toFixed(1)}%,0,0)`; } }
-let gT; main.addEventListener('scroll', () => { if (!gT) gT = requestAnimationFrame(() => { gT = 0; gloss(); }); }, { passive: true });
+/* The light on the cards follows the scroll. New iPhones do this on the graphics chip straight from the stylesheet (see .gloss); older ones get the same from here.
+   lit() pins a card's light where it is right now, so nothing jumps when a card leaves the list and opens. */
+const CHIP = CSS.supports('animation-timeline', 'view()') && !calm.matches;
+const lightAt = r => { const H = main.clientHeight || innerHeight; return Math.max(0, Math.min(1, (H - r.top) / (H + r.height))); };
+const lit = (btn, r = btn.getBoundingClientRect()) => { const p = lightAt(r).toFixed(4); $('.card', btn)?.style.setProperty('--p', p); return p; };
+function gloss() { if (CHIP || calm.matches) return; const H = innerHeight; for (const b of main.querySelectorAll('.stack button')) { const r = b.getBoundingClientRect(); if (r.top > -260 && r.top < H + 60) lit(b, r); } }
+let gT; if (!CHIP) main.addEventListener('scroll', () => { if (!gT) gT = requestAnimationFrame(() => { gT = 0; main.classList.add('track'); gloss(); }); }, { passive: true });
 function sortSheet() {
-  const O = { smart: ['Smart', 'Nearby, favorites, then expiring soonest'], balance: ['Highest balance'], name: ['Store name'], recent: ['Newest first'] };
+  const O = { smart: ['Smart order', 'Nearby, favorites, then expiring soonest'], balance: ['Highest balance'], name: ['Store name'], recent: ['Newest first'] };
   sheet(l => [h('h2', null, 'Sort cards'), h('div', { class: 'list' }, Object.entries(O).map(([k, [a, b]]) => h('button', { class: 'li', 'aria-pressed': String(V.settings.sort === k), onclick: () => { V.settings.sort = k; save(); l.close(); redraw(); } }, h('span', null, a, b && h('small', null, b)), V.settings.sort === k && ic('check'))))]);
 }
 function usedPage() { page('dead', l => { l.live = true; const u = V.cards.filter(c => c.used).sort((a, b) => lastTouch(b) - lastTouch(a)); return [bar('Used-up cards', l.close), u.length ? h('div', { class: 'stack' }, u.map(c => h('button', { 'data-id': c.id, onclick: () => detail(c.id) }, face(c)))) : h('p', { class: 'dim' }, 'No used-up cards.')]; }); }
@@ -830,18 +929,18 @@ function detail(id, from) {
     const n = nearest(c), B = brandOf(c), flip = h('div', { class: 'flip' }, face(c, { near: !!from, bare: true }), l.flipped && face(c, { back: true })), glow = h('i', { class: 'glow', style: { '--c0': c.color } });
     if (l.flipped) flip.style.transform = 'rotateY(180deg)';
     const hero = h('div', { class: 'hero', role: 'button', tabindex: '0', 'aria-label': 'Flip card', onclick: () => flipCard(l), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(l); } } }, glow, h('div', { class: 'lift' }, flip));
-    const bal = h('div', { class: 'bal num' }, V.settings.hide ? '••••' : amtOf(c)); if (!V.settings.hide && l.bal != null && l.bal !== c.balance && !c.unsure) roll(l.bal, c.balance, v => { bal.textContent = money(v); }); l.bal = c.balance;
+    const bal = h('div', { class: 'bal num' }, V.settings.hide ? '••••' : amtOf(c)); if (!V.settings.hide && l.bal != null && l.bal !== c.balance && !c.unsure) { const was = l.bal; bal.textContent = money(was); requestAnimationFrame(() => tick(bal, money(c.balance), c.balance > was)); } l.bal = c.balance;
     return [bar('', l.close, h('button', { class: 'icb', 'aria-label': c.fav ? 'Remove from favorites' : 'Add to favorites', 'aria-pressed': String(!!c.fav), onclick: () => { c.fav = !c.fav; save(); redraw(); const s = $('.bar .icb[aria-pressed] .ic', l.el); s && glide(s, { transform: 'none' }, { from: { transform: 'scale(.5)' }, sp: SPRING.pop }); } }, (() => { const s = ic('star'); if (c.fav) s.style.fill = 'currentColor'; return s; })()), h('button', { class: 'icb', 'aria-label': 'Edit card', onclick: () => editCard(c) }, ic('edit'))),
-      hero, h('div', { class: 'rest' }, [bal, c.unsure && !c.used && h('button', { class: 'strip', style: { marginTop: '14px' }, onclick: () => balanceSheet(c) }, h('i', { class: 'dot' }, ic('search')), h('span', null, h('b', null, 'Check what is left on it'), h('span', { class: 'dim sm' }, 'You saved this one without knowing')), ic('chev')), h('p', { class: 'dim' }, c.unsure ? `Added ${shortDate(c.created)}` : c.checked ? `Checked ${shortDate(c.checked)}` : `Added ${shortDate(c.created)}`, c.start > c.balance && !V.settings.hide ? `, ${money(c.start)} to start` : '', n ? `, ${n.m < 160 ? "you're here now" : miles(n.m) + ' away'}` : ''),
+      hero, h('div', { class: 'rest' }, [h('p', { class: 'whose' }, c.name), bal, c.unsure && !c.used && h('button', { class: 'strip', style: { marginTop: '14px' }, onclick: () => balanceSheet(c) }, h('i', { class: 'dot warm' }, ic('search')), h('span', null, h('b', null, 'Check what is left on it'), h('span', { class: 'dim sm' }, 'You saved this one without knowing')), ic('chev')), h('p', { class: 'dim' }, c.unsure ? `Added ${shortDate(c.created)}` : c.checked ? `Checked ${shortDate(c.checked)}` : `Added ${shortDate(c.created)}`, c.start > c.balance && !V.settings.hide ? `, ${money(c.start)} to start` : '', n ? `, ${n.m < 160 ? "you're here now" : miles(n.m) + ' away'}` : ''),
       !c.used && h('div', { class: 'btns' }, btn('Use this card', () => checkout(c), 'pri', ROUTES[routeOf(c)][1]), routeOf(c) !== 'scan' && h('p', { class: 'dim sm mid' }, ROUTES[routeOf(c)][0])),
-      h('div', { class: 'row3' }, !c.used && btn('Spent', () => amountSheet(c, 'spend')), btn('Add money', () => amountSheet(c, 'add')), btn('Correct it', () => amountSheet(c, 'set'))),
-      h('div', { class: 'list' },
-        c.number && li('Card number', { val: spaced(c.number), on: () => copy(c.number, 'Card number') }),
+      h('div', { class: 'acts' }, !c.used && btn('Spent', () => amountSheet(c, 'spend'), '', 'minus'), btn('Add money', () => amountSheet(c, 'add'), '', 'plus'), btn('Correct it', () => amountSheet(c, 'set'), '', 'edit')),
+      (c.number || c.pin || c.expiry || c.also || c.notes) && h('p', { class: 'sec' }, 'Details'), h('div', { class: 'list' },
+        c.number && li('Card number', { val: h('span', { class: 'num' }, spaced(c.number)), on: () => copy(c.number, 'Card number') }),
         c.pin && secret('PIN', c.pin),
         c.expiry && li('Expires', { val: h('span', { class: daysTo(c.expiry) <= 30 ? 'warn' : '' }, shortDate(fromYmd(c.expiry)) + (daysTo(c.expiry) < 0 ? ', expired' : daysTo(c.expiry) <= 60 ? `, ${plural(daysTo(c.expiry), 'day')}` : '')) }),
         c.also && li('Also works at', { val: c.also }),
         c.notes && li('Notes', { val: c.notes })),
-      h('div', { class: 'list' },
+      !c.used && h('p', { class: 'sec' }, 'Checks and reminders'), h('div', { class: 'list' },
         !c.used && li('Check the balance', { sub: V.fill?.on ? 'Stash types everything in for you' : 'Number, PIN and date ready to go', icon: 'search', on: () => balanceSheet(c) }),
         !c.used && madeCode(c) && (t => li('Will the barcode scan?', { sub: h('span', { class: TONE[t.k] }, t.t), icon: 'scan', on: () => barcodeSheet(c) }))(trust(c)),
         !c.used && !c.cats.includes('anywhere') && li(c.alert ? 'Arrival alert is on' : 'Alert me when I get there', { sub: c.alert ? 'Tap to change it' : 'Free, about a minute to set up', icon: 'bell', on: () => arrival(c) }),
@@ -850,12 +949,12 @@ function detail(id, from) {
       (c.front || c.back) && h('div', { class: 'photos' }, [['front', 'Front'], ['back', 'Back']].map(([k, t]) => c[k] && photoTile(c[k], t))),
       c.tx.length ? [h('p', { class: 'sec' }, 'History'), h('div', { class: 'list', style: { marginTop: 0 } }, c.tx.map(t => txRow(t)))] : null].flat(2).filter(Boolean))];
   }, null, 'hero', from);
-  l.cardId = id; const S = l.scroller, others = () => [...S.children].filter(e => !e.classList.contains('hero'));
+  l.cardId = id; l.p = '.6800'; const S = l.scroller, others = () => [...S.children].filter(e => !e.classList.contains('hero'));
   /* Pull the card down to put it away. It follows your finger, then springs back or drops into the stack. */
   let grabbed = false;
   const pull = (x, y, far) => { const hero = $('.hero', S); if (!grabbed) { grabbed = true; hold(hero); others().forEach(hold); } const p = Math.min(1, far / 420);
-    hero.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(1 - p * .08).toFixed(4)})`; others().forEach(e => e.style.opacity = Math.max(0, 1 - far / 170)); };
-  const release = (go, v) => { grabbed = false; if (go) { l.v = v; l.close(); } else { glide($('.hero', S), { transform: 'none' }, { sp: SPRING.soft }); others().forEach(e => glide(e, { opacity: 1 }, { sp: SPRING.quick })); } };
+    hero.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(1 - p * .08).toFixed(4)})`; hero.classList.add('track'); $('.flip .card', hero)?.style.setProperty('--p', (l.p - far / 900).toFixed(3)); /* the light slips as you tilt it away */ others().forEach(e => e.style.opacity = Math.max(0, 1 - far / 170)); };
+  const release = (go, v) => { grabbed = false; const hero = $('.hero', S); hero.classList.remove('track'); if (!go) $('.flip .card', hero)?.style.setProperty('--p', l.p); if (go) { l.v = v; l.close(); } else { glide($('.hero', S), { transform: 'none' }, { sp: SPRING.soft }); others().forEach(e => glide(e, { opacity: 1 }, { sp: SPRING.quick })); } };
   drag(S, { side: 'down', ready: () => S.scrollTop <= 0 && !l.busy, move: (dx, dy) => pull(dx * .75, dy, dy), end: ({ dy, vx, vy }) => release(dy > 120 || vy > 600, { vx: vx * .75, vy }) });
   drag(S, { side: 'right', edge: 28, ready: () => !l.busy, move: (dx, dy) => pull(dx, dy * .5, dx), end: ({ dx, vx }) => release(dx > 110 || vx > 500, { vx, vy: 0 }) });
 }
@@ -868,13 +967,14 @@ const middle = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 /* Opening a card is one movement of one card, start to finish.
    The card you tapped is lifted, as is, into the new screen. The cards that were in front of it, and the tab bar, ride on
    a single sheet above it and slide down out of the way at the same time, on the same curve. Nothing is swapped mid-flight. */
-const GLASS = { ms: 600, css: 'cubic-bezier(.25,.1,.1,1)' };
+const GLASS = spring(.48);
 let closing = null;
 const snap = n => { const d = window.devicePixelRatio || 1; return Math.round(n * d) / d; }, shift = (a, b) => Math.abs(a.width - b.width) < 1 ? [snap(a.left) - snap(b.left), snap(a.top) - snap(b.top), 1] : [middle(a).x - middle(b).x, middle(a).y - middle(b).y, a.width / b.width];
 const at = (x, y, s) => `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${s.toFixed(4)})`;
 function frontSheet(l, btn, copies) {
   const nav = $('#nav'), later = []; for (let n = btn.nextElementSibling; n && n.getBoundingClientRect().top < innerHeight; n = n.nextElementSibling) later.push(n);
   const first = later[0]?.getBoundingClientRect(), gapY = btn.parentElement.style.getPropertyValue('--peek') || '68px', nr = nav.getBoundingClientRect(), bar2 = nav.cloneNode(true), sheet = h('div', { class: 'front', 'aria-hidden': 'true' }), gap = h('div');
+  later.forEach(n => lit(n));
   if (first && copies) sheet.append(h('div', { class: 'stack', style: { left: first.left + 'px', top: first.top + 'px', width: first.width + 'px', '--peek': gapY } }, later.map(n => { const k = n.cloneNode(true); n.style.visibility = 'hidden'; return k; })));
   else if (first) {
     const net = later.at(-1).getBoundingClientRect().bottom - btn.getBoundingClientRect().bottom; gap.style.height = net + 'px'; btn.after(gap); /* keeps the page the same height */
@@ -889,9 +989,10 @@ function cardIn(l, btn) {
   const come = delay => { rest.forEach(e => glide(e, { opacity: 1, transform: 'none' }, { from: { opacity: 0, transform: e.classList.contains('rest') ? 'translate3d(0,28px,0)' : 'none' }, sp: SPRING.soft, delay })); glide(glow, { opacity: .6 }, { from: { opacity: 0 }, sp: SPRING.soft, delay: delay + 160 }); };
   if (!btn) { l.shade = h('div', { class: 'shade0' }); l.el.before(l.shade); cover(); glide(l.shade, { opacity: .55 }, { from: { opacity: 0 } }); glide(l.el, { transform: 'none' }, { from: { transform: OFF.push } }); glide(under(l), BEHIND.push); return; }
   const real = btn.firstChild, from = real.getBoundingClientRect(), end = hero.getBoundingClientRect();
-  hold(btn); real.style.transition = 'none'; const front = frontSheet(l, btn);
+  hold(btn); real.style.transition = 'none'; lit(btn, from); const front = frontSheet(l, btn);
   const spare = $('.flip .card', hero); spare.replaceWith(document.createComment('')); real.replaceWith(spare); $('.flip', hero).replaceChildren(real); real.style.transform = ''; btn.style.visibility = 'hidden';
-  const cap = $('.cap', real), cap2 = $('.cap', spare); if (cap2) cap2.style.opacity = ''; if (cap) glide(cap, { opacity: 0 }, { from: { opacity: 1 }, sp: SPRING.soft, delay: 60 }); /* the name melts away and leaves the picture */
+  for (const k of spare.querySelectorAll('.cap')) k.style.opacity = ''; for (const k of real.querySelectorAll('.cap')) glide(k, { opacity: 0 }, { from: { opacity: 1 }, sp: SPRING.soft, delay: 60 }); /* the name melts away and leaves the picture */
+  requestAnimationFrame(() => real.style.setProperty('--p', l.p)); /* and the light slides across as it comes forward */
   flying++; l.busy = true; let done = false;
   l.settle = () => { if (done) return; done = true; l.settle = null; l.busy = false; real.style.transition = ''; front.restore(); landed(); };
   l.frontNow = () => new DOMMatrix(getComputedStyle(front.sheet).transform).m42;
@@ -912,9 +1013,9 @@ function cardOut(l, u, gone) {
   const was = hero.getBoundingClientRect(), C = middle(was), now = hold(hero); hero.style.transform = 'none'; const home = hero.getBoundingClientRect(), T = middle(slot);
   if (l.flipped) { const f = $('.flip', S); l.flipped = false; f._glide?.cancel(); f.style.transform = ''; f.animate([{ transform: 'perspective(1200px) rotateY(180deg)' }, { transform: 'perspective(1200px) rotateY(0deg)' }], { duration: 300, easing: 'cubic-bezier(.3,.4,.2,1)' }); }
   /* start the curve at the finger's speed */
-  const far = T.y - C.y, ms = 520, slope = l.v && far > 1 ? Math.max(.1, Math.min(4.5, l.v.vy * ms / 1000 / far)) : .4, sp = { ms, css: `cubic-bezier(.22,${Math.min(1, .22 * slope).toFixed(3)},.1,1)` };
-  const cap = $('.flip .card:not(.rear) .cap', hero); if (cap) glide(cap, { opacity: 1 }, { sp: SPRING.soft });
-  gloss(); const front = frontSheet(l, btn, true), sheen = $('.flip .card:not(.rear) .gloss', hero); if (sheen) glide(sheen, { transform: $('.gloss', btn).style.transform || 'none' }, { sp });
+  const far = T.y - C.y, sp = spring(.48, 1, l.v && far > 1 ? Math.max(0, Math.min(11, l.v.vy / far)) : 0);
+  for (const k of hero.querySelectorAll('.flip .card:not(.rear) .cap')) glide(k, { opacity: 1 }, { sp: SPRING.soft });
+  gloss(); const front = frontSheet(l, btn, true), shell = $('.flip .card:not(.rear)', hero); shell?.style.setProperty('--p', lit(btn, slot));
   flying++; let done = false;
   /* Everything is already where it belongs, so the real cards simply take over in the same frame. */
   const end = () => { if (done) return; done = true; if (closing === end) closing = null; btn.style.visibility = ''; front.restore(); gone(); landed(); };
@@ -924,7 +1025,7 @@ function cardOut(l, u, gone) {
   glide(hero, { transform: at(...shift(slot, home)) }, { from: { transform: now.transform }, sp }).then(end);
 }
 const TX = { spend: 'Spent', add: 'Added', set: 'Corrected' };
-const txRow = (t, name, c) => li(name || TX[t.type], { tile: c && logoTile(c, true), sub: (name ? TX[t.type] + ', ' : '') + shortDate(t.t) + (V.settings.hide ? '' : `, ${money(t.bal)} left`), val: h('span', { class: 'num ' + (t.type === 'add' ? 'good' : ''), style: { color: t.type === 'spend' ? 'var(--ink)' : null } }, V.settings.hide ? '••••' : (t.type === 'spend' ? '−' : t.amt < 0 ? '−' : '+') + money(Math.abs(t.amt))) });
+const txRow = (t, name, c) => li(name || TX[t.type], { tile: c && pocket(c), sub: (name ? TX[t.type] + ', ' : '') + shortDate(t.t) + (V.settings.hide ? '' : `, ${money(t.bal)} left`), val: h('span', { class: 'num ' + (t.type === 'add' ? 'good' : ''), style: { color: t.type === 'spend' ? 'var(--ink)' : null } }, V.settings.hide ? '••••' : (t.type === 'spend' ? '−' : t.amt < 0 ? '−' : '+') + money(Math.abs(t.amt))) });
 function secret(label, value) { let on = false; const v = h('span', { class: 'v num' }, '••••'), b = h('button', { class: 'li', 'aria-label': 'Show ' + label, onclick: () => { on = !on; v.textContent = on ? value : '••••'; } }, h('span', null, label), v, ic('eye')); return b; }
 function photoTile(id, label) {
   const e = h('button', { class: 'ph', 'aria-label': `${label} photo`, onclick: () => Photos.url(id).then(u => u && page('', l => [bar(label, l.close), h('img', { src: u, alt: label + ' of card', style: { width: '100%', borderRadius: '14px' } })], () => setTimeout(() => URL.revokeObjectURL(u), 900))) }, label);
@@ -1069,7 +1170,7 @@ function smartScan(top) {
   const grabBox = (B, max) => { const [x, y, w, hh] = cut(0), a = .045, x0 = Math.max(0, x + w * (B[0] - a)), y0 = Math.max(0, y + hh * (B[1] - a)), x1 = Math.min(video.videoWidth, x + w * (B[2] + a)), y1 = Math.min(video.videoHeight, y + hh * (B[3] + a)), k = Math.min(1, max / (x1 - x0)), c = h('canvas', { width: Math.round((x1 - x0) * k), height: Math.round((y1 - y0) * k) }); c.getContext('2d', { willReadFrequently: true }).drawImage(video, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height); return c; };
   const small = h('canvas', { width: Snap.W, height: Snap.H }), sg = small.getContext('2d', { willReadFrequently: true }), fine = h('canvas'), fg = fine.getContext('2d', { willReadFrequently: true });
   function look() {
-    const [x, y, w, hh] = cut(0), kx = w / Snap.gw, ky = hh / Snap.gh; sg.drawImage(video, x - Snap.L * kx, y - Snap.T * ky, Snap.W * kx, Snap.H * ky, 0, 0, Snap.W, Snap.H);
+    const [x, y, w, hh] = cut(0); if (!(w > 20 && hh > 20)) return; /* the screen is still settling */ const kx = w / Snap.gw, ky = hh / Snap.gh; sg.drawImage(video, x - Snap.L * kx, y - Snap.T * ky, Snap.W * kx, Snap.H * ky, 0, 0, Snap.W, Snap.H);
     const fw = Math.min(420, Math.round(w * .5)), fh = Math.min(170, Math.round(hh * .4)); if (fine.width !== fw) { fine.width = fw; fine.height = fh; } fg.drawImage(video, x + (w - fw) / 2, y + (hh - fh) / 2, fw, fh, 0, 0, fw, fh);
     const o = eye.look(Snap.gray(sg.getImageData(0, 0, Snap.W, Snap.H).data, Snap.W * Snap.H), Snap.focus(Snap.gray(fg.getImageData(0, 0, fw, fh).data, fw * fh), fw, fh), performance.now(), [Snap.L - x / kx, Snap.T - y / ky, Snap.L + (video.videoWidth - x) / kx, Snap.T + (video.videoHeight - y) / ky]); lastMark = o.mark;
     if (!auto) return; fill(o.good); if (o.good >= 1) { fill(0); return snap_(o.box); }
@@ -1187,7 +1288,7 @@ function editCard(card, seed = {}, resume) {
     h('p', { class: 'sec' }, 'Good for'), chips, F('Also works at', also, 'Separate stores with commas. The back of the card lists them.'),
     h('p', { class: 'sec' }, 'Logo'), logoRow, F('Store website', siteIn, 'Stash finds the logo from this. Common stores are filled in for you.'),
     h('p', { class: 'sec' }, 'Card picture', patt), look, colors,
-    F('Notes', h('textarea', { id: 'f-notes', value: d.notes, placeholder: 'Birthday gift from Grandma, online only…', oninput: e => d.notes = e.target.value })), F('Balance page link', T('checkUrl', { onchange: () => d.urlMine = true, id: 'f-url', inputmode: 'url', autocapitalize: 'none', placeholder: 'Optional' })),
+    F('Notes', h('textarea', { id: 'f-notes', value: d.notes, placeholder: 'Birthday gift from Grandma, online only…', oninput: e => d.notes = e.target.value })), F('Balance phone number', T('phone', { id: 'f-phone', type: 'tel', inputmode: 'tel', placeholder: 'From the back of the card' })), F('Balance page link', T('checkUrl', { onchange: () => d.urlMine = true, id: 'f-url', inputmode: 'url', autocapitalize: 'none', placeholder: 'Optional' })),
     !isNew && btn('Delete card', () => confirmSheet(`Delete ${card.name}?`, card.balance ? `It still has ${money(card.balance)}. This removes the number, barcode and history.` : 'This removes the number, barcode and history.', 'Delete card', () => { const at = V.cards.findIndex(c => c.id === card.id), gone = V.cards.splice(at, 1)[0]; saved = true; draft = null; l.close(); changed(); redraw(); toast(`${card.name} deleted`, 'Undo', () => { V.cards.splice(at, 0, gone); changed(); redraw(); }); }), 'txt bad', 'trash'),
     h('div', { class: 'save' }, err, btn(isNew ? 'Save card' : 'Save changes', () => commit(), 'pri'))
   ], () => { if (!saved && !locking) { draft = null; added.forEach(id => Photos.drop(id)); if (isNew) finishBatch(); } }, 'modal');
@@ -1254,11 +1355,11 @@ function attention() {
   }
   return out.sort((a, b) => a.rank - b.rank);
 }
-const mini = (c, sub, on, right) => h('button', { class: 'li', onclick: on }, logoTile(c, true), h('span', null, c.name, sub), right || ic('chev'));
+const mini = (c, sub, on, right) => h('button', { class: 'li', onclick: on }, pocket(c), h('span', null, c.name, sub), right || ic('chev'));
 function drawAlerts() {
   const a = attention(), cards = live().filter(c => !c.cats.includes('anywhere')), on = cards.filter(c => c.alert).length;
-  main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Alerts')),
-    a.length ? h('div', { class: 'list' }, a.map(x => mini(x.c, h('small', { class: x.hot ? 'warn' : '' }, x.why), () => detail(x.c.id), h('span', { class: 'num' }, V.settings.hide ? '••••' : amtOf(x.c))))) : h('div', { class: 'strip', style: { marginTop: '14px' } }, h('i', { class: 'dot good' }, ic('check')), h('span', null, h('b', null, 'Nothing needs attention'), h('span', { class: 'dim sm' }, 'Expiring, forgotten and nearly empty cards show up here'))),
+  main.replaceChildren(...[demoBanner(), heading('Alerts'),
+    a.length ? h('div', { class: 'list' }, a.map(x => mini(x.c, h('small', { class: x.hot ? 'warn' : '' }, x.why), () => detail(x.c.id), h('span', { class: 'num' }, V.settings.hide ? '••••' : amtOf(x.c))))) : h('div', { class: 'strip', style: { marginTop: '8px', border: 0 } }, h('i', { class: 'dot good' }, ic('check')), h('span', null, h('b', null, 'Nothing needs attention'), h('span', { class: 'dim sm' }, 'Expiring, forgotten and nearly empty cards show up here'))),
     cards.length ? [h('p', { class: 'sec' }, 'When I get to the store', h('span', null, `${on} of ${cards.length} on`)), h('div', { class: 'list', style: { marginTop: 0 } }, cards.sort((x, y) => (x.alert ? 1 : 0) - (y.alert ? 1 : 0) || y.balance - x.balance).map(c => mini(c, h('small', { class: c.alert ? 'good' : '' }, c.alert ? 'Alert on' : 'Tap to set up'), () => arrival(c))))] : null,
     V.cards.some(c => c.used && c.alert) ? h('div', { class: 'list' }, V.cards.filter(c => c.used && c.alert).map(c => mini(c, h('small', { class: 'warn' }, 'Used up. Delete its alert in Shortcuts, then tap here'), () => { c.alert = false; save(); redraw(); }))) : null,
     h('p', { class: 'sec' }, 'On my calendar'), h('div', { class: 'list', style: { marginTop: 0 } }, li('Monthly gift card check', { sub: 'A repeating nudge to use what you have', icon: 'cal', on: monthlySheet }), live().filter(c => c.expiry && daysTo(c.expiry) >= 0).sort((x, y) => x.expiry < y.expiry ? -1 : 1).map(c => li(`${c.name} expires ${shortDate(fromYmd(c.expiry))}`, { icon: 'clock', on: () => expirySheet(c) })))
@@ -1270,20 +1371,23 @@ function updateBadge() {
 }
 
 /* ---------- spending tab ---------- */
+const byMonth = list => { const m = new Map(); for (const t of list) { const k = new Date(t.t).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); m.has(k) ? m.get(k).push(t) : m.set(k, [t]); } return [...m]; };
 function drawActivity() {
   const all = V.cards.flatMap(c => c.tx.map(t => ({ ...t, name: c.name, c }))).sort((a, b) => b.t - a.t), now = new Date(), M = [];
   for (let i = 5; i >= 0; i--) { const s = new Date(now.getFullYear(), now.getMonth() - i, 1), e = new Date(now.getFullYear(), now.getMonth() - i + 1, 1); M.push({ l: s.toLocaleDateString('en-US', { month: 'short' }), v: all.filter(t => t.type === 'spend' && t.t >= s && t.t < e).reduce((a, t) => a + t.amt, 0) }); }
   const max = Math.max(1, ...M.map(m => m.v)), yr = all.filter(t => t.type === 'spend' && new Date(t.t).getFullYear() === now.getFullYear()).reduce((a, t) => a + t.amt, 0), hid = V.settings.hide, [d, ct] = money(yr).split('.');
-  main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Spending')), h('div', { class: 'total num' }, hid ? '$••••' : d, !hid && h('small', null, '.' + ct)), h('p', { class: 'dim' }, `paid with gift cards in ${now.getFullYear()}`),
-    all.length ? [h('div', { class: 'bars', role: 'img', 'aria-label': M.map(m => `${m.l} ${hid ? '' : money(m.v)}`).join(', ') }, M.map((m, i) => h('div', { class: i === 5 ? 'now' : '' }, h('i', { style: { height: m.v / max * 100 + '%' } }), h('span', null, m.l)))), h('p', { class: 'sec' }, 'All activity'), h('div', { class: 'list', style: { marginTop: 0 } }, all.slice(0, 200).map(t => txRow(t, t.name, t.c)))] : h('div', { class: 'empty' }, h('h2', null, 'Nothing spent yet'), h('p', null, 'Each time you use a card, it shows up here.'))
-  ].flat(2).filter(Boolean));
+  main.replaceChildren(...[demoBanner(), heading('Spending'), h('div', { class: 'lead', style: { marginTop: '10px' } }, h('div', { class: 'total num', style: { fontSize: '40px' } }, hid ? '$••••' : d, !hid && h('small', null, '.' + ct)), h('p', null, `Paid with gift cards in ${now.getFullYear()}`)),
+    all.length ? [h('div', { class: 'bars', role: 'img', 'aria-label': M.map(m => `${m.l} ${hid ? '' : money(m.v)}`).join(', ') }, M.map((m, i) => h('div', { class: i === 5 ? 'now' : '' }, h('div', { class: 'bw' }, m.v > 0 && !hid && h('b', { class: 'num' }, '$' + Math.round(m.v / 100)), h('i', { style: { height: Math.round(m.v / max * 112) + 'px' } })), h('span', null, m.l)))),
+      byMonth(all.slice(0, 200)).map(([t, list], i) => [h('p', { class: 'sec', style: i ? null : { marginTop: '44px' } }, t), h('div', { class: 'list' }, list.map(t => txRow(t, t.name, t.c)))])] : h('div', { class: 'empty' }, h('h2', null, 'Nothing spent yet'), h('p', null, 'Each time you use a card, it shows up here.'))
+  ].flat(4).filter(Boolean));
+  if (barsAt !== tab) { barsAt = tab; main.querySelectorAll('.bars i').forEach((b, i) => glide(b, { transform: 'none' }, { from: { transform: 'scaleY(0)' }, sp: SPRING.soft, delay: 60 + i * 28 })); }
 }
 
 /* ---------- settings ---------- */
 const flips = new Map();
 const toggle = (label, sub, on, fn) => {
   const k = h('b'), s = h('i', { class: 'sw' }, k), was = flips.get(label); flips.set(label, !!on);
-  if (was != null && was !== !!on) { glide(k, { transform: on ? 'translate3d(20px,0,0)' : 'translate3d(0,0,0)' }, { from: { transform: on ? 'translate3d(0,0,0)' : 'translate3d(20px,0,0)' }, sp: SPRING.pop }); s.animate([{ background: on ? '#26345c' : '#3f7bf0' }, { background: on ? '#3f7bf0' : '#26345c' }], 220); }
+  if (was != null && was !== !!on) { glide(k, { transform: on ? 'translate3d(20px,0,0)' : 'translate3d(0,0,0)' }, { from: { transform: on ? 'translate3d(0,0,0)' : 'translate3d(20px,0,0)' }, sp: SPRING.pop }); s.animate([{ background: on ? '#2a3548' : '#6d98dd' }, { background: on ? '#6d98dd' : '#2a3548' }], 220); }
   return h('button', { class: 'li', role: 'switch', 'aria-checked': String(!!on), onclick: fn }, h('span', null, label, sub && h('small', null, sub)), s);
 };
 const choice = (title, opts, cur, fn) => sheet(l => [h('h2', null, title), h('div', { class: 'list' }, opts.map(([v, t]) => h('button', { class: 'li', onclick: () => { fn(v); save(); l.close(); redraw(); } }, h('span', null, t), v === cur && ic('check'))))]);
@@ -1291,12 +1395,12 @@ const LOCKS = [[0, 'Right away'], [60, 'After 1 minute'], [300, 'After 5 minutes
 function drawSettings() {
   const s = V.settings, since = V.backupAt ? `Last backup ${shortDate(V.backupAt)}` + (V.changes ? `, ${plural(V.changes, 'change')} since` : '') : 'No backup yet';
   const noDemo = fn => () => demo ? toast('Not in the sample wallet') : fn();
-  main.replaceChildren(...[demoBanner(), h('div', { class: 'head' }, h('h1', null, 'Settings')),
-    h('p', { class: 'sec' }, 'Backup'), h('div', { class: 'list', style: { marginTop: 0 } }, li('Back up now', { sub: h('span', { class: !V.backupAt || V.changes > 10 ? 'warn' : '' }, since), icon: 'down', on: noDemo(backupSheet) }), li('Restore from a backup', { icon: 'up', on: noDemo(() => restoreFlow()) })), h('p', { class: 'dim sm', style: { margin: '8px 2px 0' } }, 'Your cards live only on this phone. If you lose it or delete the app, a backup is the only way to get them back.'),
-    h('p', { class: 'sec' }, 'Privacy'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Unlock with Face ID', null, meta?.bio, noDemo(() => meta.bio ? confirmSheet('Turn off Face ID?', "You'll unlock with your passcode.", 'Turn off', async () => { meta.bio = null; await DB.put('kv', 'meta', meta); redraw(); }) : enableFace())), li('Lock the app', { val: LOCKS.find(x => x[0] === s.lock)?.[1], on: () => choice('Lock the app', LOCKS, s.lock, v => s.lock = v) }), li('Change passcode', { on: noDemo(changePass) }), li('Autofill for balance checks', { sub: h('span', { class: V.fill?.on && (V.fill.hv || 1) < HELPER ? 'warn' : '' }, !V.fill?.on ? 'Off. Types your card into store pages' : (V.fill.hv || 1) < HELPER ? 'Update ready' : 'On'), icon: 'bolt', on: noDemo(() => fillSetup()) }), li('Recovery key', { sub: h('span', { class: meta && !meta.rec ? 'warn' : '' }, meta?.rec ? `On since ${shortDate(meta.rec.at)}. Tap for a new one` : 'Off. Gets you back in if you forget'), icon: 'key', on: noDemo(setRecovery) }), toggle('Hide balances', null, s.hide, () => { s.hide = !s.hide; save(); redraw(); }), li('Lock now', { icon: 'lock', on: noDemo(lock) })),
+  main.replaceChildren(...[demoBanner(), heading('Settings'),
+    h('p', { class: 'sec' }, 'Backup'), h('div', { class: 'list', style: { marginTop: 0 } }, li('Back up now', { sub: h('span', { class: !V.backupAt || V.changes > 10 ? 'warn' : '' }, since), icon: 'down', on: noDemo(backupSheet) }), li('Restore from a backup', { icon: 'up', on: noDemo(() => restoreFlow()) })), h('p', { class: 'dim sm', style: { margin: '10px 0 0' } }, 'Your cards live only on this phone. If you lose it or delete the app, a backup is the only way to get them back.'),
+    h('p', { class: 'sec' }, 'Privacy'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Unlock with Face ID', null, meta?.bio, noDemo(() => meta.bio ? confirmSheet('Turn off Face ID?', "You'll unlock with your passcode.", 'Turn off', async () => { meta.bio = null; await DB.put('kv', 'meta', meta); redraw(); }) : enableFace())), li('Lock the app', { val: LOCKS.find(x => x[0] === s.lock)?.[1], on: () => choice('Lock the app', LOCKS, s.lock, v => s.lock = v) }), li('Change passcode', { on: noDemo(changePass) }), li('Autofill for balance checks', { sub: h('span', { class: V.fill?.on && (V.fill.hv || 1) < HELPER ? 'warn' : '' }, !V.fill?.on ? 'Off. Types your card into store pages' : (V.fill.hv || 1) < HELPER ? 'Update ready' : 'On'), icon: 'bolt', on: noDemo(() => fillSetup()) }), li('AI phone calls', { sub: V.call?.key ? 'On. For cards with only a phone line' : 'Off. Calls the balance line for you', icon: 'phone', on: () => callSetup() }), li('Recovery key', { sub: h('span', { class: meta && !meta.rec ? 'warn' : '' }, meta?.rec ? `On since ${shortDate(meta.rec.at)}. Tap for a new one` : 'Off. Gets you back in if you forget'), icon: 'key', on: noDemo(setRecovery) }), toggle('Hide balances', null, s.hide, () => { s.hide = !s.hide; save(); redraw(); }), li('Lock now', { icon: 'lock', on: noDemo(lock) })),
     h('p', { class: 'sec' }, 'Reminders'), h('div', { class: 'list', style: { marginTop: 0 } }, toggle('Stores near me', 'Checks when you open the app', s.near, () => { if (s.near) { s.near = false; pos = null; V.near = null; save(); redraw(); } else { s.near = true; refreshNear(true); } }), 'setAppBadge' in navigator && toggle('Number on the app icon', 'Counts cards that need attention', s.badge, async () => { if (!s.badge && 'Notification' in window && Notification.permission !== 'granted') { if (await Notification.requestPermission() !== 'granted') return toast('Allow notifications to show the number'); } s.badge = !s.badge; save(); redraw(); }), li('Flag a forgotten card after', { val: plural(s.idle, 'day'), on: () => choice('Flag a forgotten card after', [30, 45, 60, 90].map(n => [n, plural(n, 'day')]), s.idle, v => s.idle = v) }), li('Low balance is under', { val: money(s.low), on: () => choice('Low balance is under', [300, 500, 1000, 1500].map(n => [n, money(n)]), s.low, v => s.low = v) })),
-    h('div', { class: 'list', style: { marginTop: '28px' } }, toggle('Store logos and card pictures', "Logos come from Google, DuckDuckGo and the App Store. Card pictures come from giftcards.com and Tango. They can tell which store, never your card.", s.logos !== false, () => { s.logos = s.logos === false; if (!s.logos) { V.logos = {}; pics.clear(); window.caches?.delete(LOGO_CACHE); } save(); redraw(); sharpenLogos(); }), li('Used-up cards', { val: String(V.cards.filter(c => c.used).length), on: usedPage }), h('button', { class: 'li warn', onclick: noDemo(eraseAll) }, h('span', null, 'Erase everything'))),
-    h('p', { class: 'dim sm', style: { margin: '18px 2px' } }, `Stash ${VERSION}. No account, no ads, no tracking. Store locations come from OpenStreetMap contributors.`)
+    h('div', { class: 'list', style: { marginTop: '28px' } }, toggle('Store logos and card pictures', "Logos come from Google, DuckDuckGo and the App Store. Card pictures come from giftcards.com and Tango. They can tell which store, never your card.", s.logos !== false, () => { s.logos = s.logos === false; if (!s.logos) { V.logos = {}; pics.clear(); window.caches?.delete(LOGO_CACHE); } save(); redraw(); sharpenLogos(); }), li('Used-up cards', { val: String(V.cards.filter(c => c.used).length), on: usedPage }), h('button', { class: 'li', style: { color: 'var(--soft)' }, onclick: noDemo(eraseAll) }, h('span', null, 'Erase everything'))),
+    h('p', { class: 'tail' }, `Stash ${VERSION}. No account, no ads, no tracking. Store locations come from OpenStreetMap contributors.`)
   ].filter(Boolean));
 }
 function eraseAll() { confirmSheet('Erase everything?', 'This deletes every card, photo and setting from this phone. It cannot be undone.', 'Continue', () => sheet(l => { const i = h('input', { id: 'er', type: 'text', autocapitalize: 'characters', autocomplete: 'off', oninput: () => b.disabled = i.value.trim().toUpperCase() !== 'ERASE' }), b = btn('Erase everything', async () => { key = V = null; await DB.clear('photos'); await DB.clear('kv'); await window.caches?.delete(LOGO_CACHE); navigator.clearAppBadge?.().catch(() => {}); location.reload(); }, 'bad'); b.disabled = true; return [h('h2', null, 'Type ERASE to confirm'), h('label', { class: 'field' }, h('span', null, 'Confirmation'), i), h('div', { class: 'btns' }, b, btn('Cancel', () => l.close(), 'txt'))]; })); }
@@ -1380,7 +1484,7 @@ async function rawKey(pass) {
 }
 async function enter(raw) {
   key = await vaultKey(raw); raw.fill(0); const box = await DB.get('kv', 'vault'), v = box ? JSON.parse(td.decode(await open_(key, box))) : freshVault();
-  V = { ...freshVault(), ...v, settings: { ...SETTINGS, ...v.settings } }; first = true; shown = null; lockHide(); redraw(); updateBadge(); sharpenLogos(); setTimeout(checkMail, 350); collect(); back_at = Date.now(); setTimeout(cacheReader, 6000); if (V.settings.near) refreshNear();
+  V = { ...freshVault(), ...v, settings: { ...SETTINGS, ...v.settings } }; first = true; shown = null; lockHide(); redraw(); updateBadge(); sharpenLogos(); setTimeout(checkMail, 350); collect(); resumeCall(); back_at = Date.now(); setTimeout(cacheReader, 6000); if (V.settings.near) refreshNear();
   if (draft) { const d = draft; draft = null; editCard(d.isNew ? null : cardBy(d.d.id), {}, d.d); }
 }
 /* Saves the card reader to the phone once, so smart scan works with no signal. */
